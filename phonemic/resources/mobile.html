@@ -5972,10 +5972,12 @@
         }
 
         uiController.onConnectionChange(false, t('status_connecting_text'), 'loading');
+        if (window.attachComposer) window.attachComposer(wsClient, WS_STATUS, WS_CLOSE);
         wsClient.connect();
         chatManager.scrollToBottom();
         if (inputBox.value === '') modeToggle.style.display = 'block';
     };
 </script>
+<!-- PHONEMIC_COMPOSER -->
 </body>
 </html>

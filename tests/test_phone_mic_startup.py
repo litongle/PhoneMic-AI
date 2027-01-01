@@ -85,6 +85,24 @@ def test_parse_args_silent():
     assert args.silent is True
 
 
+def test_requested_port_is_exact_and_saved_only_after_success(qapp, mock_components, monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["PhoneMic.py", "--port", "12001"])
+    mock_components["get_ips"].return_value = [IpCandidate("192.168.1.100", "eth0", "Ethernet", 0)]
+    mock_components["find_port"].return_value = 12001
+    with pytest.raises(SystemExit) as finished:
+        pm.main()
+    assert finished.value.code == 0
+    mock_components["find_port"].assert_called_once_with(start_port=12001, max_tries=1, host="192.168.1.100")
+    mock_components["sm"].set.assert_any_call("preferred_port", 12001)
+
+
+@pytest.mark.parametrize("bad", ["0", "65536", "-1", "oops"])
+def test_invalid_port_name_rejected(monkeypatch, bad):
+    monkeypatch.setattr(sys, "argv", ["PhoneMic.py", "--port", bad])
+    with pytest.raises(SystemExit):
+        pm.parse_args()
+
+
 def test_parse_args_select_mode():
     sys.argv = ["PhoneMic.py", "--select-mode", "last"]
     args = pm.parse_args()

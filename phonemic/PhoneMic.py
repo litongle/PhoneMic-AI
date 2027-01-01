@@ -28,6 +28,7 @@ from phonemic.gui.keyboard import (
     discard_preview,
 )
 from phonemic.gui.clipboard import copy_image
+from phonemic.gui.composer import DesktopComposer
 from phonemic.gui.mouse import perform_mouse, set_stats_hook
 from phonemic.gui.mouse_debug import MouseDebugWindow
 from phonemic.gui.tray import SystemTray
@@ -98,12 +99,16 @@ def parse_args():
     parser.add_argument("--silent", action="store_true", help="Start minimized to system tray (no main window)")
     parser.add_argument("--select-mode", choices=["auto", "last", "ask"],
                         help="Override network selection strategy: auto=best, last=previous, ask=prompt")
+    parser.add_argument("--port", type=int, help="Listen on this port and remember it after successful startup")
     # 调试模式：手机端日志浮层 + 回传、/test 页面、鼠标曲线调试窗口。
     # 默认关闭 —— 直接运行就是正常使用，不额外多出诊断入口。
     # 与 PHONEMIC_DEBUG=1 等价，命令行优先（见 phonemic/utils/debug.py）。
     parser.add_argument("--debug", action="store_true",
                         help="Enable debug mode (mobile log console, /test page, mouse debug window)")
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.port is not None and not 1 <= args.port <= 65535:
+        parser.error("--port must be between 1 and 65535")
+    return args
 
 
 def main():
@@ -187,7 +192,13 @@ def main():
         sm.set("last_network_mac", selected_mac)
 
     # 3. 查找端口
-    actual_port = find_free_port(start_port=12000, host=selected_ip)
+    preferred_port = args.port or sm.get("preferred_port")
+    if type(preferred_port) is int and 1 <= preferred_port <= 65535:
+        actual_port = find_free_port(start_port=preferred_port, max_tries=1, host=selected_ip)
+        if actual_port is None and args.port is None:
+            actual_port = find_free_port(start_port=12000, host=selected_ip)
+    else:
+        actual_port = find_free_port(start_port=12000, host=selected_ip)
     if actual_port is None:
         QMessageBox.critical(None, i18n.tr("error.title"), i18n.tr("error.no_free_port"))
         sys.exit(1)
@@ -210,6 +221,8 @@ def main():
     if not wait_for_server(selected_ip, actual_port, secure_channel.secret_path):
         QMessageBox.critical(None, i18n.tr("error.title"), i18n.tr("error.server_timeout", port=actual_port))
         sys.exit(1)
+    if args.port is not None:
+        sm.set("preferred_port", actual_port)
 
     # 5. 创建 Dashboard 和 Tray
     dashboard = Dashboard(selected_ip, actual_port)
@@ -320,6 +333,7 @@ def main():
     # 6. 事件处理
     command_interceptor = CommandInterceptor()
     text_corrector = TextCorrector()
+    composer = DesktopComposer(hud, text_corrector)
 
     # 上屏方式变更时，若切到「模拟键盘（实时）」，先结束可能残留的上一轮 direct 会话。
     # direct_input 是模块级单例：停在 ABANDONED 会粘住下一轮——新的一轮 update()
@@ -333,7 +347,9 @@ def main():
     sm.connect_changed("text_input_mode", _on_input_mode_setting_changed)
 
     def on_backend_event(event_type: str, payload: Any):
-        if event_type == "preview":
+        if event_type == "compose":
+            composer.handle(payload)
+        elif event_type == "preview":
             # 直接输入模式下文字已打进目标输入框，此时不该同时弹悬浮窗预览
             if not (isinstance(payload, str) and preview_text(payload)):
                 hud.on_preview_text(payload)
@@ -369,6 +385,7 @@ def main():
             else:
                 tray.notify_photo_failed(name)
         elif event_type == "connect":
+            composer.reset()
             # payload 为本次握手协商出的算法名
             algo = payload if isinstance(payload, str) else None
             dashboard.update_connection_status(True, algo)
@@ -383,6 +400,7 @@ def main():
             if isinstance(payload, dict):
                 dashboard.show_approval_snapshot(payload.get("items") or [])
         elif event_type == "disconnect":
+            composer.reset()
             # 一轮会话到此为止：清掉可能停在 ABANDONED 的 direct 会话，
             # 否则下一轮会静默退化成「预览 + 悬浮窗」（原因见上屏方式变更处）。
             direct_input.reset()

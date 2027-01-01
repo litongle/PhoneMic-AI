@@ -1,0 +1,813 @@
+<!-- PhoneMic mobile input. Loaded inside the paired page, no external assets. -->
+<style>
+#pm-composer {
+    --pm-bg: #f7f7f5; --pm-paper: #fff; --pm-ink: #1b2030; --pm-muted: #626a7b;
+    --pm-line: #e2e4e9; --pm-rail: #e9ebee; --pm-accent: #2153dc; --pm-blue: #2153dc;
+    --pm-on: #fff; --pm-soft: #e6edff; --pm-ok: #108460; --pm-alert: #a33a1c;
+    --pm-warn: #ffeedf; --pm-pad: clamp(14px, 4.5vw, 24px);
+    color-scheme: light;
+    position: fixed; inset: 0; z-index: 15; height: 100%; background: var(--pm-bg);
+    color: var(--pm-ink); font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI",
+        Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+    text-align: left; letter-spacing: 0; -webkit-text-size-adjust: 100%;
+}
+@media (prefers-color-scheme: dark) {
+    #pm-composer {
+        color-scheme: dark;
+        --pm-bg: #14171e; --pm-paper: #20242e; --pm-ink: #f3f5fb; --pm-muted: #b2bbca;
+        --pm-line: #343945; --pm-rail: #2b303d; --pm-accent: #99b7ff; --pm-blue: #345fe0;
+        --pm-soft: #26385d; --pm-ok: #58d6a5; --pm-warn: #462b20; --pm-alert: #ffc498;
+    }
+}
+#pm-composer, #pm-composer * { box-sizing: border-box }
+#pm-composer[hidden], #pm-composer [hidden] { display: none !important }
+#pm-composer button {
+    margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer;
+    color: inherit; display: inline-flex; align-items: center; justify-content: center;
+    gap: 7px; min-height: 44px; min-width: 44px; font: inherit; font-weight: 500;
+    touch-action: manipulation; white-space: nowrap; border-radius: 12px;
+}
+#pm-composer button:disabled { opacity: .42; cursor: default }
+#pm-composer button:active:not(:disabled) { filter: brightness(.9); background-color: var(--pm-rail) }
+#pm-composer :focus-visible { outline: 2px solid var(--pm-accent); outline-offset: -2px }
+#pm-composer svg {
+    flex: none; width: 20px; height: 20px; stroke: currentColor;
+    stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round;
+}
+#pm-composer .pm-frame {
+    margin: auto; width: min(100%, 640px); height: 100%; display: flex; flex-direction: column;
+    padding: env(safe-area-inset-top,0px) var(--pm-pad) max(env(safe-area-inset-bottom,0px), 14px);
+}
+#pm-composer .pm-top, #pm-composer .pm-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+}
+#pm-composer .pm-top { min-height: clamp(72px, 10vh, 96px); flex-shrink: 0 }
+#pm-composer .pm-brand { display: flex; align-items: center; gap: 12px; min-width: 0 }
+#pm-composer .pm-logo { width: 41px; height: 41px; color: var(--pm-accent); stroke-width: 2.6 }
+#pm-composer .pm-brand b { font-size: 21px; line-height: 1.18; letter-spacing: -.6px; font-weight: 700 }
+#pm-composer .pm-destination { display: block; color: var(--pm-muted); font-size: 13px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+#pm-composer .pm-destination::before {
+    content: ""; display: inline-block; border-radius: 50%; width: 7px;
+    height: 7px; margin-right: 6px; background: currentColor; vertical-align: 1px;
+}
+#pm-composer .pm-destination[data-online=yes]::before { background: var(--pm-ok) }
+#pm-composer .pm-overflow { min-width: 0; flex: 1 }
+#pm-composer .pm-brand { flex: 1 }
+#pm-composer .pm-top { gap: 4px; position: relative; padding-bottom: 17px }
+#pm-composer .pm-brand { justify-content: flex-start; text-align: left; gap: 12px; border-radius: 0 }
+#pm-composer .pm-brand b { display: block }
+#pm-composer .pm-brand .pm-logo { margin-top: 14px }
+#pm-composer .pm-brand .pm-destination {
+    position: absolute; left: 53px; right: 0; top: calc(50% + 4px);
+    font-weight: 400; line-height: 1.5; cursor: inherit;
+}
+#pm-composer.pm-short .pm-top { min-height: 60px }
+#pm-composer.pm-short .pm-brand .pm-destination { left: 44px; top: 50% }
+#pm-composer #pm-legacy, #pm-composer #pm-history { font-size: 14px; padding: 0 5px; gap: 5px }
+#pm-composer #pm-reedit { color: var(--pm-accent); font-size: 14px; gap: 5px }
+#pm-composer #pm-reedit svg { width: 17px }
+#pm-composer #pm-records { overflow-y: auto; max-height: 56dvh; overscroll-behavior: contain }
+#pm-composer #pm-records button {
+    width: 100%; display: block; text-align: left; white-space: normal; padding: 14px 2px;
+    border-top: 1px solid var(--pm-line); border-radius: 0;
+}
+#pm-composer #pm-records small {
+    display: block; color: var(--pm-muted); font-size: 12px; margin-bottom: 5px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#pm-composer #pm-records span {
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+    overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+#pm-composer #pm-forget { color: var(--pm-alert) }
+#pm-composer #pm-history-sheet h2 { margin: 0 }
+#pm-composer #pm-history-sheet p { font-size: 13px; margin: 4px 0 12px }
+#pm-composer #pm-history-close { width: 100%; margin-top: 8px }
+#pm-composer .pm-scroll {
+    flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain;
+    display: flex; flex-direction: column; gap: 14px; scrollbar-width: none;
+}
+#pm-composer .pm-switch {
+    display: flex; background: var(--pm-rail); border-radius: 15px;
+    padding: 4px; flex: none;
+}
+#pm-composer .pm-switch button { flex: 1; color: var(--pm-muted); font-size: 14px; min-height: 42px }
+#pm-composer .pm-switch [aria-pressed=true] {
+    background: var(--pm-paper); color: var(--pm-accent); font-weight: 650;
+    box-shadow: 0 1px 4px #10183613;
+}
+#pm-composer .pm-editor {
+    display: flex; flex-direction: column; flex: 1 0 auto;
+    padding: 6px 14px; border: 1px solid var(--pm-line);
+    background: var(--pm-paper); border-radius: 21px;
+}
+#pm-composer .pm-editor:focus-within { border-color: var(--pm-accent) }
+#pm-composer .pm-field { display: grid; grid-template-columns: minmax(0,1fr); flex: 1; position: relative }
+#pm-composer .pm-empty {
+    display: flex; flex-direction: column; align-items: center; gap: 7px; justify-content: center;
+    position: absolute; inset: 0; text-align: center; pointer-events: none; font-size: 17px;
+    font-weight: 600;
+}
+#pm-composer .pm-empty small { color: var(--pm-muted); font-size: 13px; font-weight: 400 }
+#pm-composer .pm-empty svg { width: 140px; height: 46px; color: var(--pm-accent); margin-bottom: 8px; stroke-width: 4 }
+#pm-composer #pm-text {
+    display: block; align-self: start; margin: 0; padding: 11px 2px 6px; width: 100%;
+    min-height: 176px; max-height: max(176px, 47vh); resize: none;
+    background: transparent; border: none; outline: none;
+    color: inherit; caret-color: var(--pm-accent); font: inherit; font-size: 18px;
+    line-height: 1.62; -webkit-user-select: text; user-select: text;
+    -webkit-touch-callout: default; overscroll-behavior: contain;
+}
+#pm-composer #pm-text:focus + .pm-empty,
+#pm-composer #pm-text:not(:placeholder-shown) + .pm-empty { display: none }
+#pm-composer #pm-text::placeholder { color: transparent }
+#pm-composer #pm-text:focus::placeholder { color: var(--pm-muted) }
+#pm-composer .pm-count { color: var(--pm-muted); font-size: 13px; min-width: 0; font-variant-numeric: tabular-nums }
+#pm-composer .pm-edit { display: flex; gap: 2px; color: var(--pm-muted); margin-right: -8px }
+#pm-composer .pm-attach { display: flex; border-top: 1px solid var(--pm-line); padding-top: 4px }
+#pm-composer .pm-attach button { flex: 1; font-size: 14px; gap: 6px }
+#pm-composer .pm-attach svg { color: var(--pm-accent) }
+#pm-composer .pm-photos { display: flex; gap: 5px; padding-top: 6px }
+#pm-composer .pm-photos:empty { display: none }
+#pm-composer .pm-photos button { position: relative; width: min(24%, 78px); aspect-ratio: 1; border-radius: 12px }
+#pm-composer .pm-photos img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; border: 1px solid var(--pm-line) }
+#pm-composer .pm-photos svg { position: absolute; top: 4px; right: 4px; color: white; background: #131826bd; padding: 2px; border-radius: 50% }
+#pm-composer .pm-prompts { flex: none; padding-bottom: 4px }
+#pm-composer .pm-prompts b { font-weight: 600; padding-left: 3px }
+#pm-composer #pm-edit { color: var(--pm-accent); font-size: 14px; gap: 5px; padding: 0 4px }
+#pm-composer #pm-edit svg { width: 16px }
+#pm-composer #pm-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px }
+#pm-composer #pm-list button {
+    justify-content: flex-start; padding: 0 clamp(9px, 3vw, 22px); gap: 9px;
+    background: var(--pm-paper); border: 1px solid var(--pm-line); font-size: 14px;
+    min-height: 48px;
+}
+#pm-composer #pm-list svg { width: 17px; color: var(--pm-muted) }
+#pm-composer #pm-list span { text-overflow: ellipsis; overflow: hidden }
+#pm-composer .pm-actions { display: grid; gap: 10px; grid-template-columns: 1fr 1fr; padding-top: 14px }
+#pm-composer .pm-actions button { font-size: 16px; font-weight: 600; min-height: 54px; border-radius: 16px }
+#pm-composer .pm-actions button, #pm-composer .pm-secondary { color: var(--pm-accent); background: var(--pm-soft) }
+#pm-composer button.pm-primary { background: var(--pm-blue); color: var(--pm-on) }
+#pm-composer button.pm-primary:active:not(:disabled) { background: var(--pm-blue); filter: brightness(.85) }
+#pm-composer .pm-note {
+    display: flex; align-items: center; gap: 6px; margin: 9px 0 0; padding: 9px 12px;
+    background: var(--pm-soft); color: var(--pm-accent); border-radius: 12px;
+    font-size: 13px; max-height: 25vh; overflow: auto;
+}
+#pm-composer .pm-note[data-alert=true] { background: var(--pm-warn); color: var(--pm-alert) }
+#pm-composer #pm-message { flex: 1; overflow-wrap: anywhere }
+#pm-composer #pm-cancel-snip { padding: 0 10px; border: 1px solid currentColor; min-height: 42px }
+#pm-composer dialog {
+    width: min(100%, 560px); max-width: none; border: none; max-height: 90%; padding: 22px var(--pm-pad);
+    color: var(--pm-ink); background: var(--pm-paper); border-radius: 24px 24px 0 0;
+    margin: auto auto 0; padding-bottom: max(20px, env(safe-area-inset-bottom,0px));
+}
+#pm-composer dialog::backdrop { background: #10172666 }
+#pm-composer dialog h2 { font-size: 20px; margin: 0 0 10px }
+#pm-composer dialog p { color: var(--pm-muted); font-size: 15px; margin: 0 0 8px; overflow-wrap: anywhere }
+#pm-composer dialog textarea, #pm-composer dialog input {
+    border: 1px solid var(--pm-line); border-radius: 10px; background: var(--pm-bg);
+    width: 100%; padding: 10px; color: inherit; font: inherit; font-size: 16px;
+}
+#pm-composer .pm-form { display: grid; grid-template-columns: 86px 1fr; gap: 8px; padding-top: 8px }
+#pm-composer .pm-form textarea { resize: vertical; min-height: 60px }
+#pm-composer #pm-error { color: var(--pm-alert) }
+#pm-composer.pm-short .pm-brand b { font-size: 17px }
+#pm-composer.pm-short .pm-logo { width: 32px; height: 32px }
+#pm-composer.pm-short .pm-scroll { gap: 8px }
+#pm-composer.pm-short .pm-frame { padding-bottom: max(6px, env(safe-area-inset-bottom,0px)) }
+#pm-composer.pm-short #pm-text { min-height: 85px; max-height: max(90px, 25vh); font-size: 17px }
+#pm-composer.pm-short .pm-empty svg { display: none }
+#pm-composer.pm-short .pm-prompts > .pm-row { float: left; margin-right: 6px }
+#pm-composer.pm-short .pm-prompts b, #pm-composer.pm-short #pm-edit span { display: none }
+#pm-composer.pm-short #pm-list { display: flex; overflow-x: auto; scrollbar-width: none; gap: 5px }
+#pm-composer.pm-short #pm-list button { min-height: 44px; flex-shrink: 0; padding: 0 10px; gap: 5px }
+#pm-composer.pm-short .pm-actions { padding-top: 6px }
+#pm-composer.pm-short .pm-actions button { min-height: 46px }
+#pm-composer.pm-short .pm-editor { padding-top: 0; padding-bottom: 2px; border-radius: 16px }
+@media (max-width: 350px) {
+    #pm-composer .pm-attach button { font-size: 13px; gap: 4px }
+    #pm-composer #pm-list button { gap: 6px; padding: 0 8px }
+    #pm-composer #pm-list svg { width: 16px }
+    #pm-composer .pm-actions button { font-size: 15px; gap: 5px }
+}
+</style>
+<section id="pm-composer" aria-label="跨屏输入" hidden>
+  <div class="pm-frame">
+    <header class="pm-top">
+      <button class="pm-brand" id="pm-device" aria-label="查看当前电脑窗口">
+        <svg class="pm-logo" viewBox="0 0 30 30" aria-hidden="true">
+          <path d="M3 13v4m6-10v16m6-20v24m6-17v10m6-7v4"/>
+        </svg>
+        <span class="pm-overflow">
+          <b>PhoneMic</b>
+          <span id="pm-to" class="pm-destination">等待连接</span>
+        </span>
+      </button>
+      <button id="pm-history" data-icon="history" aria-label="上屏历史">历史</button>
+      <button id="pm-legacy" data-icon="tools" title="打开原版控制面板">工具箱</button>
+    </header>
+    <div class="pm-scroll">
+      <div class="pm-switch" role="group" aria-label="输入模式">
+        <button id="pm-preview" data-icon="eye" aria-pressed="true">预览后填入</button>
+        <button id="pm-live" data-icon="wave" aria-pressed="false">实时输入</button>
+      </div>
+      <div class="pm-editor">
+        <div class="pm-field">
+          <textarea id="pm-text" placeholder="用输入法说话，或直接打字…" aria-label="输入内容" maxlength="12000" rows="2" autocomplete="off" spellcheck="false"></textarea>
+          <div class="pm-empty" aria-hidden="true">
+            <svg viewBox="0 0 140 46">
+              <path d="M2 22v2m8-5v8m8-10v12m8-9v6m8-13v20m72-20v20m8-13v6m8-9v12m8-10v8m8-5v2" opacity=".24"/>
+              <path d="M42 17v12m8-20v28m8-24v20m24-20v20m8-24v28m8-20v12" opacity=".55"/>
+              <path d="M66 3v40m8-34v28"/>
+            </svg>
+            点这里开始输入
+            <small>用手机输入法的麦克风说话，或直接打字</small>
+          </div>
+        </div>
+        <div class="pm-photos" id="pm-photos"></div>
+        <div class="pm-row">
+          <span class="pm-count" id="pm-count">0 字</span>
+          <button id="pm-reedit" data-icon="edit" hidden>编辑上一条</button>
+          <div class="pm-edit">
+            <button id="pm-undo" data-icon="undo" aria-label="撤销" title="撤销"></button>
+            <button id="pm-line" data-icon="line" aria-label="换行" title="换行"></button>
+            <button id="pm-clear" data-icon="trash" aria-label="清空文字" title="清空文字"></button>
+          </div>
+        </div>
+        <div class="pm-attach">
+          <button id="pm-album" data-icon="album">相册</button>
+          <button id="pm-camera" data-icon="camera">拍照</button>
+          <button id="pm-snip" data-icon="snip">电脑截图</button>
+          <input id="pm-gallery" type="file" accept="image/*" multiple hidden>
+          <input id="pm-lens" type="file" accept="image/*" capture="environment" hidden>
+        </div>
+      </div>
+      <div class="pm-prompts">
+        <div class="pm-row">
+          <b>常用指令</b>
+          <button id="pm-edit" data-icon="edit" aria-label="编辑指令"><span>编辑</span></button>
+        </div>
+        <div id="pm-list"></div>
+      </div>
+    </div>
+    <div class="pm-note" id="pm-note" role="status" hidden>
+      <span id="pm-message"></span>
+      <button id="pm-cancel-snip" hidden>取消截图</button>
+    </div>
+    <footer class="pm-actions">
+      <button class="pm-primary" id="pm-fill" data-icon="computer">填入电脑</button>
+      <button id="pm-send" data-icon="send">发送给 AI</button>
+    </footer>
+    <dialog id="pm-history-sheet" aria-labelledby="pm-history-title">
+      <div class="pm-row">
+        <h2 id="pm-history-title">上屏历史</h2>
+        <button id="pm-forget">清空记录</button>
+      </div>
+      <p id="pm-history-tip"></p>
+      <div id="pm-records"></div>
+      <button class="pm-secondary" id="pm-history-close">关闭</button>
+    </dialog>
+    <dialog id="pm-dialog" aria-labelledby="pm-title">
+      <h2 id="pm-title"></h2>
+      <p id="pm-description"></p>
+      <div class="pm-form" id="pm-form" hidden></div>
+      <p id="pm-error" role="alert"></p>
+      <div class="pm-actions">
+        <button id="pm-back">取消</button>
+        <button class="pm-primary" id="pm-confirm">确认发送</button>
+      </div>
+    </dialog>
+  </div>
+</section>
+<script>
+(() => {
+    const paths = {
+        history: "M3 10a9 9 0 1 1 1 7 M3 5v5h5 M12 7v5l3 2",
+        tools: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+        eye: "M2 12Q12 -4 22 12Q12 28 2 12Z M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0",
+        wave: "M3 10v4 m4.5-8v12 M12 3v18 M16.5 8v8 M21 10v4",
+        line: "M21 5v8q0 2-2 2H3l5 5 M3 15l5-5",
+        undo: "M9 4L3 10l6 6 M4 10h11a6 6 0 0 1 6 6v3",
+        trash: "M3 6h18 M5 6l1 14q0 1 1 1h10q1 0 1-1l1-14 M9 5V3h6v2 M10 10v7 M14 10v7",
+        album: "M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2Z M3 17l5-5 4 4 4-5 5 6 M10 8a1.5 1.5 0 1 0-3 0a1.5 1.5 0 1 0 3 0",
+        camera: "M8 6l2-3h4l2 3h4q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V8q0-2 2-2Z M16 13a4 4 0 1 1-8 0a4 4 0 1 1 8 0",
+        snip: "M3 8V4h4 M17 4h4v4 M21 16v4h-4 M7 20H3v-4 M8 12h8 M12 8v8",
+        computer: "M4 4h16q2 0 2 2v9q0 2-2 2H4q-2 0-2-2V6q0-2 2-2Z M12 17v4 M8 21h8",
+        send: "M3 11L21 3l-6 18-4-7-8-3Z M11 14L21 3",
+        edit: "M3 21l1-5L17 3q1-1 2 0l2 2q1 1 0 2L8 20z M14 6l4 4",
+        next: "M5 5l7 7-7 7 M13 5l7 7-7 7",
+        inspect: "M17 10a7 7 0 1 1-14 0a7 7 0 1 1 14 0 M15 15l6 6 M7 10l2 2 4-4",
+        test: "M9 3h6 M10 3v6l-6 10q-1 2 2 2h12q3 0 2-2L14 9V3 M8 13h8",
+        start: "M6 4l14 8-14 8z",
+        note: "M5 4h14v16H5z M9 9h6 M9 13h6 M9 17h3",
+        code: "M7 8l-5 4 5 4 M17 8l5 4-5 4 M14 4l-4 16",
+        close: "M6 6l12 12 M18 6L6 18"
+    };
+    const defaults = [
+        ['继续','请继续完成剩余工作。'], ['检查','请检查代码是否存在问题。'],
+        ['测试','请运行测试并修复发现的问题。'], ['启动','请启动本地测试服务。'],
+        ['总结','请总结本次修改的内容。'], ['仅分析','先分析问题，暂时不要修改代码。']
+    ];
+    const icons = ['next','inspect','test','start','note','code'];
+    const storeKey = 'phonemic.prompts.v1';
+    const MiB = 1024 * 1024;
+
+    function icon(key) {
+        const ns = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(ns, 'svg');
+        svg.setAttribute('viewBox','0 0 24 24');
+        svg.setAttribute('aria-hidden','true');
+        const path = document.createElementNS(ns, 'path');
+        path.setAttribute('d', paths[key]);
+        svg.append(path);
+        return svg;
+    }
+
+    function loadPrompts() {
+        try {
+            const values = JSON.parse(localStorage.getItem(storeKey));
+            if (Array.isArray(values) && values.length === 6 &&
+                values.every(pair => Array.isArray(pair) && pair.length === 2 &&
+                pair.every((v,i) => typeof v === 'string' && v.trim() && v.length <= (i ? 1600 : 6)))) {
+                return values;
+            }
+        } catch (_) { /* Private browser or storage unavailable. */ }
+        return defaults;
+    }
+
+    // Downsample on the phone only when required. Keep screenshots lossless when possible.
+    async function prepare(file, limit) {
+        if (file.size > 30 * MiB) throw Error('单张原图请小于 30 MB');
+        if (file.type === 'image/svg+xml' || (file.type && !file.type.startsWith('image/'))) {
+            throw Error('请选择照片或截图');
+        }
+        const url = URL.createObjectURL(file);
+        const picture = new Image();
+        try {
+            picture.src = url;
+            try { await picture.decode(); }
+            catch (_) { throw Error('无法打开这张图片，请换一张照片或截图'); }
+            const w = picture.naturalWidth, h = picture.naturalHeight;
+            if (!w || !h || w*h > 55000000) throw Error('图片尺寸太大，请先裁剪');
+            // The PC caps the complete batch at 40 MP. Four 3000px square
+            // images fit that decode budget even in the worst case.
+            if (/^image\/(png|jpeg)$/.test(file.type) && file.size <= limit &&
+                Math.max(w,h) <= 3000) return file;
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            const ratio = Math.min(1,3000 / Math.max(w,h));
+            for (const factor of [1,.8,.6,.4]) {
+                canvas.width = Math.max(1, Math.floor(w*ratio*factor));
+                canvas.height = Math.max(1, Math.floor(h*ratio*factor));
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(0,0,canvas.width,canvas.height);
+                ctx.drawImage(picture,0,0,canvas.width,canvas.height);
+                const blob = await new Promise(resolve => canvas.toBlob(resolve,'image/jpeg',.92));
+                if (blob && blob.size <= limit) return blob;
+            }
+            throw Error('图片总大小超过 16 MB，请先移除一张');
+        } finally { URL.revokeObjectURL(url); }
+    }
+
+    window.mountComposer = function(api) {
+        const $ = id => document.getElementById('pm-' + id);
+        const root = $('composer'), draft = $('text'), dialog = $('dialog');
+        root.querySelectorAll('[data-icon]').forEach(b => b.prepend(icon(b.dataset.icon)));
+        let pc = {connected:false, token:'', app:'', blocked:''};
+        let bound = '', live = false, preparing = false, pending = null;
+        let cancelledSnip = '';
+        const historySheet = $('history-sheet');
+        const entries = [];
+        const destination = info => [
+            /^(weixin|wechat)$/i.test(info.app) ? '微信' : info.app,
+            info.title
+        ].filter(Boolean).join(' · ') || '等待输入框';
+        let prompts = loadPrompts(), photos = [], undo = [], lastText = '';
+        let flash = '', warning = false, timer, previewTimer, serial = 0;
+        let confirmAction = null, confirmTarget = '';
+        const ready = () => !!(pc.connected && pc.token && !pc.blocked);
+        const busy = () => !!pending || preparing;
+        const safe = () => !root.hidden && ready() && (!bound || bound === pc.token);
+        const dirty = () => !!(draft.value || photos.length || preparing);
+        const post = (action,data) => {
+            try { return api.post(action,data); } catch (_) { return false; }
+        };
+
+        function note(text, isError = false) {
+            clearTimeout(timer);
+            flash = text;
+            warning = isError;
+            if (text) timer = setTimeout(() => { flash = ''; paint(); }, isError ? 7500 : 3500);
+            paint();
+        }
+
+        function paint() {
+            $('to').dataset.online = pc.connected ? 'yes' : 'no';
+            const label = pc.connected ? destination(pc) : '连接已断开';
+            $('to').textContent = pc.connected && !pc.title ? '已连接 · ' + label : label;
+            $('to').title = label;
+            $('history').disabled = busy();
+            $('reedit').hidden = !entries.length || dirty() || busy();
+            $('count').hidden = !$('reedit').hidden;
+            $('count').textContent = draft.value.length + ' 字' + (photos.length ? ' · ' + photos.length + ' 张图' : '');
+            $('preview').setAttribute('aria-pressed',String(!live));
+            $('live').setAttribute('aria-pressed',String(live));
+            draft.readOnly = busy();
+            for (const id of ['live','preview','edit','legacy','line']) $(id).disabled = busy();
+            for (const b of $('list').children) b.disabled = busy();
+            for (const b of $('photos').children) b.disabled = busy();
+            $('camera').disabled = $('album').disabled = busy() || photos.length === 4;
+            $('undo').disabled = busy() || !undo.length;
+            $('clear').disabled = busy() || !draft.value;
+            $('fill').disabled = busy() || !safe() || !(draft.value.trim() || photos.length);
+            $('send').disabled = busy() || !safe();
+            $('snip').disabled = busy() || !safe() || (live && !!draft.value);
+            $('cancel-snip').hidden = pending?.action !== 'snip';
+            let message = flash, alert = !!(warning && flash);
+            if (pending || preparing) {
+                message = preparing ? '正在处理图片…' : pending.action === 'snip'
+                    ? '请在电脑上框选截图' : '正在填入电脑…';
+                alert = false;
+            } else if (!ready()) {
+                const reason = !pc.connected ? (pc.reason || '连接已断开，草稿保留在手机上') :
+                    pc.blocked || '请在电脑上点击输入框';
+                message = alert ? flash : reason;
+                alert = true;
+            }
+            $('note').hidden = !message;
+            $('note').dataset.alert = String(alert);
+            $('message').textContent = message;
+        }
+
+        function resize() {
+            const viewport = window.visualViewport;
+            root.style.height = (viewport ? viewport.height : innerHeight) + 'px';
+            root.classList.toggle('pm-short',root.clientHeight < 700);
+            draft.style.height = 'auto';
+            draft.style.height = draft.scrollHeight + 'px';
+        }
+
+        function bind() {
+            bound = ready() ? pc.token : '';
+        }
+        function stopPreview(keepTyped = false) {
+            clearTimeout(previewTimer);
+            if (bound && pc.connected) post(keepTyped ? 'release' : 'cancel',{target:bound});
+        }
+        function updatePreview() {
+            clearTimeout(previewTimer);
+            if (!safe() || !bound || pending) return;
+            previewTimer = setTimeout(() => {
+                if (!safe() || !bound || pending) return;
+                if (!post('preview',{target:bound, text:draft.value, live})) {
+                    live = false;
+                    note('预览未同步，请检查电脑上的内容',true);
+                }
+            }, 55);
+        }
+        function edit(save = true, preview = true) {
+            if (save && draft.value !== lastText) {
+                undo.push({text:lastText,target:bound});
+                if (undo.length > 40) undo.shift();
+            }
+            lastText = draft.value;
+            if (!dirty()) {
+                stopPreview();
+                bound = '';
+            } else {
+                if (!bound) bind();
+                if (preview) updatePreview();
+            }
+            resize();
+            paint();
+        }
+        function insert(text, end = false, preview = true) {
+            const from = end ? draft.value.length : draft.selectionStart;
+            const to = end ? from : draft.selectionEnd;
+            if (draft.value.length + text.length - (to-from) > draft.maxLength) {
+                note('每次最多输入 12000 字',true);
+                return;
+            }
+            draft.setRangeText(text,from,to,'end');
+            edit(true,preview);
+        }
+
+        function renderPrompts() {
+            $('list').replaceChildren();
+            prompts.forEach(([label,text],i) => {
+                const b = document.createElement('button');
+                const span = document.createElement('span');
+                span.textContent = label;
+                b.title = text;
+                b.append(icon(icons[i]),span);
+                b.onclick = () => insert((draft.value && !draft.value.endsWith('\n') ? '\n' : '') + text,true);
+                $('list').append(b);
+            });
+        }
+        function ask(title, detail, actionLabel, action, target = '', withForm = false) {
+            confirmAction = action;
+            confirmTarget = target;
+            $('title').textContent = title;
+            $('description').textContent = detail;
+            $('confirm').textContent = actionLabel;
+            $('error').textContent = '';
+            $('form').hidden = !withForm;
+            dialog.showModal();
+        }
+        function dismiss() {
+            confirmAction = null;
+            confirmTarget = '';
+            dialog.close();
+        }
+        $('back').onclick = dismiss;
+        dialog.oncancel = dismiss;
+        $('confirm').onclick = () => {
+            if (confirmTarget && (!safe() || pc.token !== confirmTarget)) return dismiss();
+            if (confirmAction && confirmAction() !== false) dismiss();
+        };
+        $('edit').onclick = () => {
+            const form = $('form');
+            form.replaceChildren();
+            const fields = prompts.map(pair => pair.map((value,i) => {
+                const el = document.createElement(i ? 'textarea' : 'input');
+                el.setAttribute('aria-label',i ? '指令内容' : '按钮名称');
+                el.maxLength = i ? 1600 : 6;
+                el.value = value;
+                form.append(el);
+                return el;
+            }));
+            ask('编辑常用指令','点指令将文字添加到草稿。修改保存在本机。','保存', () => {
+                const values = fields.map(pair => pair.map(field => field.value.trim()));
+                if (values.some(pair => !pair[0] || !pair[1])) {
+                    $('error').textContent = '名称和指令内容都需要填写';
+                    return false;
+                }
+                prompts = values;
+                renderPrompts();
+                try { localStorage.setItem(storeKey,JSON.stringify(prompts)); }
+                catch (_) { note('浏览器未开放存储，指令仅本次生效',true); }
+            }, '', true);
+        };
+
+        // Keep only acknowledged phone text, in memory for the lifetime of this page.
+        // No desktop selection, clipboard contents or image bytes enter history.
+        function recall(entry) {
+            if (!entry || busy()) return;
+            historySheet.close();
+            const restore = () => {
+                if (busy()) return false;
+                if (bound) stopPreview(true);
+                live = false;
+                draft.value = entry.text;
+                edit(true,false);
+                draft.focus();
+                draft.setSelectionRange(draft.value.length,draft.value.length);
+                note('已取回文字。要替换，请先在电脑选中原文再填入。');
+            };
+            if (draft.value && draft.value !== entry.text) {
+                ask('编辑这条记录？','将替换手机草稿中的文字，已选图片保留。可通过撤销恢复。','取回文字',restore);
+            } else restore();
+        }
+        $('reedit').onclick = () => recall(entries[0]);
+        $('history').onclick = () => {
+            const list = $('records');
+            list.replaceChildren();
+            $('history-tip').textContent = entries.length
+                ? '点击取回文字，仅保留本次使用的最近 20 条。'
+                : '还没有记录。填入电脑后，可以在这里取回文字继续编辑。';
+            $('forget').hidden = !entries.length;
+            for (const entry of entries) {
+                const row = document.createElement('button');
+                const meta = document.createElement('small');
+                const body = document.createElement('span');
+                const time = entry.date.toLocaleTimeString('zh-CN',{hour:'2-digit', minute:'2-digit', hour12:false});
+                meta.textContent = [time,entry.location,entry.images ? '含 ' + entry.images + ' 张图' : ''].filter(Boolean).join(' · ');
+                body.textContent = entry.text;
+                row.append(meta,body);
+                row.onclick = () => recall(entry);
+                list.append(row);
+            }
+            historySheet.showModal();
+            list.scrollTop = 0;
+        };
+        $('history-close').onclick = () => historySheet.close();
+        $('forget').onclick = () => {
+            historySheet.close();
+            ask('清空上屏历史？','只清除手机上的历史记录，当前草稿和电脑内容保持不变。','清空记录',()=>{
+                entries.length = 0;
+                $('records').replaceChildren();
+                paint();
+            });
+        };
+
+        function renderPhotos() {
+            $('photos').replaceChildren();
+            photos.forEach(({url},index) => {
+                const b = document.createElement('button');
+                b.setAttribute('aria-label','移除图片 ' + (index+1));
+                const img = new Image();
+                img.src = url;
+                img.alt = '';
+                b.append(img,icon('close'));
+                b.onclick = () => {
+                    URL.revokeObjectURL(url);
+                    photos.splice(index,1);
+                    renderPhotos();
+                    edit(false);
+                };
+                $('photos').append(b);
+            });
+        }
+        async function addFiles(files, sharedText = null) {
+            if (busy()) return false;
+            const sharing = sharedText !== null;
+            const ticket = window._pmImport;
+            if (sharing && draft.value.length + sharedText.length > draft.maxLength) {
+                note('分享后会超过 12000 字，请先缩短草稿',true);
+                return false;
+            }
+            if (files.length + photos.length > 4) {
+                note('每次最多添加 4 张图片，请减少图片数量',true);
+                return false;
+            }
+            if (!bound) bind();
+            preparing = true;
+            paint();
+            const additions = [];
+            let remaining = 16 * MiB - photos.reduce((n,p) => n + p.bytes.length,0);
+            try {
+                for (const file of files) {
+                    const blob = await prepare(file, Math.min(6*MiB,remaining));
+                    const bytes = new Uint8Array(await blob.arrayBuffer());
+                    remaining -= bytes.length;
+                    additions.push({bytes,url:URL.createObjectURL(blob)});
+                }
+                if (sharing) {
+                    if (!pc.connected || window._pmImport !== ticket)
+                        throw Error('连接已变化，请重新加入分享');
+                    if (bound) stopPreview();
+                    live = false;
+                    if (sharedText) insert(sharedText,true,false);
+                }
+                photos.push(...additions);
+                renderPhotos();
+                return true;
+            } catch (e) {
+                additions.forEach(p => URL.revokeObjectURL(p.url));
+                note(e.message || '处理图片失败，请重试',true);
+                return false;
+            }
+            finally {
+                preparing = false;
+                if (!dirty()) bound = '';
+                paint();
+            }
+        }
+        for (const [button,input] of [['album','gallery'],['camera','lens']]) {
+            $(button).onclick = () => $(input).click();
+            $(input).onchange = e => {
+                const files = Array.from(e.target.files);
+                e.target.value = '';
+                addFiles(files);
+            };
+        }
+
+        function request(action,submit) {
+            if (busy() || !safe()) return;
+            if (!bound) bind();
+            clearTimeout(previewTimer);
+            const id = Date.now().toString(36) + '-' + (++serial);
+            cancelledSnip = '';
+            pending = {id,action,location:destination(pc),text:draft.value};
+            const payload = {id,target:bound};
+            if (action === 'deliver') Object.assign(payload,{
+                submit, live, text:draft.value, images:photos.map(p => p.bytes)
+            });
+            paint();
+            if (!post(action,payload)) result({id,ok:false,message:'网络未就绪，请检查连接'});
+        }
+        function result({id,ok,message,cancelled}) {
+            if (id && id === cancelledSnip && !pending) {
+                cancelledSnip = '';
+                if (cancelled && message) note(message);
+                return;
+            }
+            if (id === 'preview') {
+                if (!ok && !pending && dirty()) {
+                    live = false;
+                    stopPreview(true);
+                    bind();
+                    note(message || '输入已暂停，请核对电脑上的内容', true);
+                }
+                return;
+            }
+            if (!pending || id !== pending.id) return;
+            const completed = pending;
+            const snip = completed.action === 'snip';
+            pending = null;
+            if (ok && !snip) {
+                if (completed.text.trim()) {
+                    entries.unshift({text:completed.text,date:new Date(),location:completed.location,images:photos.length});
+                    entries.length = Math.min(20,entries.length);
+                }
+                photos.forEach(p => URL.revokeObjectURL(p.url));
+                photos = []; undo = []; draft.value = lastText = '';
+                renderPhotos();
+                resize();
+            }
+            if (!dirty()) bound = '';
+            else {
+                if ((!ok && !snip) || !ready() || pc.token !== bound) live = false;
+                bind();
+            }
+            note(message || (ok ? '操作已完成' : '请核对电脑上的内容后再试'),!ok && !cancelled);
+        }
+        function status(next) {
+            const titleChanged = pc.token && next.token === pc.token && (pc.title || '') !== (next.title || '');
+            pc = next;
+            // Follow the foreground automatically. Never replay an existing live
+            // draft or issue Backspace in the new target, even on a fast switch back.
+            if (!pending && dirty() && (!ready() || bound !== pc.token || titleChanged)) {
+                if (bound) {
+                    stopPreview(true);
+                    live = false;
+                }
+                bind();
+            }
+            if (confirmTarget && (!safe() || confirmTarget !== pc.token || titleChanged)) dismiss();
+            if (!pc.connected && pending) {
+                result({id:pending.id,ok:false,message:'连接中断，请核对电脑是否已收到内容'});
+            }
+            paint();
+        }
+        function setMode(next) {
+            if (next === live) return;
+            if (live) stopPreview();
+            live = next;
+            if (bound) updatePreview();
+            note(live ? '文字直接写入电脑。同一窗口内换光标可能无法识别，请勿移动光标' : '在电脑预览，点「填入电脑」写入内容');
+        }
+        function show() { root.hidden = false; resize(); paint(); }
+        function hide() {
+            if (busy()) return;
+            if (bound) { stopPreview(); bound = ''; live = false; }
+            if (dialog.open) dismiss();
+            if (historySheet.open) historySheet.close();
+            root.hidden = true;
+        }
+
+        $('cancel-snip').onclick = () => {
+            if (pending?.action !== 'snip') return;
+            const {id} = pending;
+            const sent = post('cancel_snip',{id});
+            result({id,ok:false,cancelled:true,message:sent ? '已停止等待截图' : '已停止等待，如电脑仍在截图请按 Esc'});
+            if (sent) cancelledSnip = id;
+        };
+        $('preview').onclick = () => setMode(false);
+        $('device').onclick = () => {
+            if (!busy() && ready()) note(destination(pc));
+        };
+        $('live').onclick = () => setMode(true);
+        $('legacy').onclick = () => { hide(); api.legacy(); };
+        $('clear').onclick = () => { draft.value = ''; edit(); };
+        $('line').onclick = () => insert('\n');
+        $('undo').onclick = () => {
+            if (!undo.length) return;
+            const prior = undo.pop();
+            // Clearing a draft releases its target. Undo must not implicitly
+            // replay that text into an app opened in the meantime.
+            if (prior.target && prior.target !== pc.token) {
+                if (bound) stopPreview(true);
+                live = false;
+            }
+            draft.value = prior.text;
+            edit(false,!prior.target || prior.target === pc.token);
+        };
+        $('fill').onclick = () => request('deliver',false);
+        $('snip').onclick = () => request('snip',false);
+        $('send').onclick = () => {
+            const contents = dirty() ? '填入当前草稿并按回车' : '按回车发送当前内容';
+            ask('发送给 AI？', '将在 ' + destination(pc) + ' 中' + contents + '。请确认光标位于 AI 对话框。', '确认发送', () => request('deliver',true),pc.token);
+        };
+        draft.addEventListener('input', () => edit());
+        root.querySelector('.pm-field').onclick = () => draft.focus();
+        (window.visualViewport || window).addEventListener('resize',resize);
+        window.phoneMicShareReady = () => !!pc.connected && !busy() && !dialog.open && !historySheet.open &&
+            !document.body.classList.contains('file-transferring');
+        async function importShare(text, files) {
+            if (!window.phoneMicShareReady()) return false;
+            if (root.hidden && api.composer() === false) return false;
+            if (root.hidden) show();
+            // An Android share is not a request to transmit anything to
+            // Windows. Never put it into a pending preview or live session.
+            const addition = text ? (draft.value ? '\n' : '') + text : '';
+            return addFiles(Array.from(files || []),addition);
+        }
+        window.phoneMicShareAsync = window.phoneMicShare = importShare;
+        renderPrompts();
+        show();
+        return {status,result,show,hide,importShare};
+    };
+})();
+</script>

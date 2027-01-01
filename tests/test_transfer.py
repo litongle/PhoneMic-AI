@@ -36,9 +36,12 @@ class _Recorder:
 
     def __init__(self):
         self.frames = []
+        self.completed = asyncio.Event()
 
     async def __call__(self, websocket, message):
         self.frames.append(message)
+        if message.get("type") == "ack" and message.get("a") == "end":
+            self.completed.set()
 
 
 class _SlowReceiver:
@@ -110,7 +113,8 @@ def test_full_file_transfer_roundtrip(tmp_path):
         await q.enqueue("file", {"a": "data", "id": 1, "n": 0,
                                  "chunk": b"abcd"}, ws)
         await q.enqueue("file", {"a": "end", "id": 1}, ws)
-        await asyncio.sleep(0.05)          # 让后台消费者跑完
+        # aclose 会中止尚未写完的任务，不能用固定 50ms 代替完成回执。
+        await asyncio.wait_for(rec.completed.wait(), 5)
         await q.aclose()
         assert saved.get("size") == 4
         with open(saved["path"], "rb") as fh:
@@ -134,7 +138,7 @@ def test_sequential_order_preserved(tmp_path):
             await q.enqueue("file", {"a": "data", "id": 2, "n": i,
                                      "chunk": blk}, ws)
         await q.enqueue("file", {"a": "end", "id": 2}, ws)
-        await asyncio.sleep(0.05)
+        await asyncio.wait_for(rec.completed.wait(), 5)
         await q.aclose()
         with open(saved["path"], "rb") as fh:
             assert fh.read() == b"112233"

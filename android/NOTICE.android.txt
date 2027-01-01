@@ -1,0 +1,9 @@
+PhoneMic Companion for Android, copyright 2027 PhoneMic Companion contributors.
+Derived from PhoneMic at https://github.com/franj/PhoneMic, with a new Android
+app, bundled HTML, offline QR scanner, device controls and draft sharing.
+Licensed under Apache License 2.0, see LICENSE. See NOTICE.txt for the list of
+web components used in the bundled PhoneMic mobile client.
+
+ZXing core 3.5.3, copyright ZXing authors.
+https://github.com/zxing/zxing
+Licensed under Apache License 2.0, see LICENSE.

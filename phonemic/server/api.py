@@ -13,8 +13,10 @@ import logging
 import os
 import secrets
 import socket
+import sys
 import threading
 import time
+from pathlib import Path
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
@@ -33,6 +35,7 @@ from PySide6.QtCore import Qt
 from phonemic.bridge_interface import EventBridge
 from phonemic.gui.file import FileReceiver
 from phonemic.gui.photo import PhotoReceiver
+from phonemic.server.composer import ComposerInbox
 from phonemic.server.transfer import TransferQueue
 from phonemic.tunnel.e2ee import AUTH_TIMEOUT, APPROVAL_TIMEOUT, SecureChannel
 from phonemic.tunnel.crypto.errors import CryptoError
@@ -65,6 +68,7 @@ class ConnectionManager:
     def __init__(self, bridge: EventBridge):
         self.active_websocket = None
         self.active_session = None
+        self.composer = None
         self.bridge = bridge
 
         # 配置热重载支持
@@ -115,6 +119,7 @@ class ConnectionManager:
 
         self.active_websocket = websocket
         self.active_session = session
+        self.composer = ComposerInbox()
         # connect 事件携带本次握手协商出的算法，供状态栏透明展示
         self.bridge.emit("connect", session.negotiated_algorithm)
         logger.info(
@@ -149,6 +154,7 @@ class ConnectionManager:
         if self.active_websocket is websocket:
             self.active_websocket = None
             self.active_session = None
+            self.composer = None
             # 断连时丢弃未完成的文件/图片接收会话（wire-protocol.md §9）
             _get_transfer_queue().abort_all()
             self.bridge.emit("disconnect")
@@ -884,6 +890,74 @@ async def _apply_uplink_config(websocket, msg: dict) -> None:
     await _send_frame(websocket, {"type": "config", key: sm.get(key)})
 
 
+def _android_apk():
+    # Only a fixed, packaged file. No HTTP directory or client-supplied path.
+    root = Path(get_res_path("mobile.html")).parents[2]
+    if getattr(sys, "frozen", False):
+        return root / "PhoneMic-Android.apk"
+    return root / "outputs" / "PhoneMic-Android.apk"
+
+
+async def _handle_composer(websocket, session, inner):
+    """Route paired drafts to Qt. Never send a late receipt to a new phone."""
+    owner = _manager
+    if owner is None or owner.session_for(websocket) is not session or session is None:
+        return
+    inbox = owner.composer
+    loop = asyncio.get_running_loop()
+
+    def active():
+        return (_manager is owner and owner.composer is inbox
+                and owner.session_for(websocket) is session)
+
+    if inner.get("action") == "apk":
+        path = _android_apk()
+        try:
+            content = (await asyncio.to_thread(path.read_bytes)
+                       if path.is_file() and path.stat().st_size < 8 * 1024 * 1024 else b"")
+        except OSError:
+            content = b""
+        if active():
+            await _send_frame(websocket, {"type": "compose_apk", "content": content})
+        return
+
+    try:
+        command = inbox.receive(inner)
+    except ValueError as exc:
+        key = inner.get("id")
+        await _send_frame(websocket, {"type": "compose_result", "ok": False,
+                          "id": key[:64] if isinstance(key, str) else "preview", "message": str(exc)})
+        return
+    if not command:
+        return
+    exclusive = command["action"] in ("snip", "deliver")
+    if exclusive:
+        inbox.operation = (command["action"], command["id"])
+        inbox.busy = True
+    elif command["action"] == "cancel_snip" and inbox.operation == ("snip", command["id"]):
+        # Qt receives cancel before a subsequent request on this socket. Let that
+        # request through even if the old Qt receipt is still queued for asyncio.
+        inbox.operation = None
+        inbox.busy = False
+
+    async def send(frame):
+        if not active():
+            return
+        if exclusive and inbox.operation == (command["action"], command["id"]):
+            inbox.operation = None
+            inbox.busy = False
+        try:
+            await _send_frame(websocket, frame)
+        except Exception:
+            logger.info("Composer peer disconnected before receipt")
+
+    def reply(frame):
+        if active() and not loop.is_closed():
+            loop.call_soon_threadsafe(lambda: loop.create_task(send(frame)))
+
+    owner.bridge.emit("compose", (command, active, reply))
+
+
 async def _handle_client_message(websocket, session, raw: bytes) -> bool:
     """
     S1：处理认证后的单条 binary 消息。
@@ -911,7 +985,9 @@ async def _handle_client_message(websocket, session, raw: bytes) -> bool:
 
     msg_type = inner.get("type")
     text = inner.get("text", "")
-    if msg_type in ("preview", "send"):
+    if msg_type == "compose":
+        await _handle_composer(websocket, session, inner)
+    elif msg_type in ("preview", "send"):
         _manager.bridge.emit(msg_type, text)
         logger.debug(f"Received {msg_type}: {text[:50]}...")
     elif msg_type == "key":
@@ -1102,6 +1178,12 @@ def _serve_mobile() -> Response:
     try:
         with open(html_path, "r", encoding="utf-8") as f:
             html = f.read()
+        if sys.platform == "win32":
+            with open(get_res_path("composer.html"), encoding="utf-8") as ui:
+                composer = ui.read()
+            with open(get_res_path("composer-transport.js"), encoding="utf-8") as script:
+                composer += "<script>" + script.read() + "</script>"
+            html = html.replace("<!-- PHONEMIC_COMPOSER -->", composer)
         debug = is_debug_mode()
         dev = "true" if debug else "false"
         # 非 defer：日志模块要赶在紧随其后的空壳脚本块之前接管 window.PhoneLog，
