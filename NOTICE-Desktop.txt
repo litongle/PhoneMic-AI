@@ -1,0 +1,24 @@
+PhoneMic AI 2.1 - desktop streaming components
+
+The Windows portable package includes the following optional video dependencies
+in addition to those listed in NOTICE.txt. License texts supplied with the
+installed Python packages are included in the respective .dist-info folders
+under _internal. See also each upstream project for source and notices.
+
+aiortc          https://github.com/aiortc/aiortc
+aioice          https://github.com/aiortc/aioice
+PyAV            https://github.com/PyAV-Org/PyAV
+FFmpeg          https://ffmpeg.org/
+libvpx          https://www.webmproject.org/code/
+pylibsrtp       https://github.com/aiortc/pylibsrtp
+pyOpenSSL       https://github.com/pyca/pyopenssl
+cryptography    https://github.com/pyca/cryptography
+dnspython       https://github.com/rthalley/dnspython
+ifaddr          https://github.com/ifaddr/ifaddr
+google-crc32c   https://github.com/googleapis/python-crc32c
+pyee            https://github.com/jfhbrook/pyee
+
+The companion receives desktop video only. WebRTC is limited to the current
+paired LAN connection. No public STUN/TURN server or cloud video storage is used.
+The PyAV binary distribution provides its own FFmpeg and codec DLLs, which have
+their own licensing terms. See https://github.com/PyAV-Org/pyav-ffmpeg for builds.

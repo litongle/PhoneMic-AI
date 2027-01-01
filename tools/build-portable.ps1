@@ -3,7 +3,7 @@
 #   uv pip install --python .venv\Scripts\python.exe pyinstaller==6.22.3
 #   powershell -NoProfile -File tools\build-portable.ps1
 # To stage a new version while the old one is running:
-#   powershell -NoProfile -File tools\build-portable.ps1 -DestinationName PhoneMic-Windows-1.1
+#   powershell -NoProfile -File tools\build-portable.ps1 -DestinationName PhoneMic-Windows-2.1
 # The entire output folder travels together.
 [CmdletBinding()]
 param(
@@ -105,12 +105,30 @@ if sys.argv[1:] == ["--self-check"]:
         from PySide6.QtGui import QImageReader
         from phonemic.PhoneMic import main
         from phonemic.gui.ai_input import target_info
+        from phonemic.gui.desktop_source import DesktopSource
+        from phonemic.gui.share_prompt import SharePrompt
+        from phonemic.server.desktop_rtc import MediaSession, RTCPeerConnection, _frame
+        from phonemic.server.desktop_trust import verify_device
+        from phonemic.server.native_video import VideoEncoder, pack_record
+        from av import CodecContext
+        from PySide6.QtGui import QImage
         from phonemic.server.api import LOGGING_CONFIG, app
         from phonemic.utils.paths import get_res_path, get_build_info
         qt = QApplication([])
         netifaces.interfaces()
         target_info()
-        for name in ("composer.html", "composer-transport.js", "mobile.html", "sodium.js", "locales/zh_CN.json"):
+        sample=QImage(128, 72, QImage.Format.Format_RGB32)
+        sample.fill(0xff112233)
+        assert _frame(sample).width == 128
+        assert CodecContext.create("libvpx", "w").name == "libvpx"
+        encoder = VideoEncoder(candidates=("libx264",))
+        info, payload = encoder.encode(sample,"auto",1.0,False)
+        assert info["key"] and info["format"]=="h264"
+        assert pack_record(os.urandom(32),1,info,payload).startswith(b"PMV1")
+        assert encoder.encode(sample,"auto",2.0,False)[0]["format"] == "png"
+        encoder.close()
+        assert verify_device({},bytes(32),bytes(48)) is None
+        for name in ("desktop.html", "desktop-rtc.js", "composer.html", "composer-transport.js", "mobile.html", "sodium.js", "locales/zh_CN.json"):
             assert Path(get_res_path(name)).is_file(), name
         assert get_build_info()[0] != "0.0.0"
         assert {b"png", b"jpeg"} <= {bytes(fmt) for fmt in QImageReader.supportedImageFormats()}
@@ -131,10 +149,14 @@ else:
         '--hidden-import', '_cffi_backend', '--hidden-import', 'uvicorn.protocols.websockets.websockets_sansio_impl',
         '--hidden-import', 'uvicorn.loops.asyncio', '--hidden-import', 'uvicorn.lifespan.on',
         '--hidden-import', 'uvicorn.protocols.http.auto', '--hidden-import', 'anyio._backends._asyncio',
+        '--hidden-import', 'av._bundle', '--hidden-import', 'aiortc.codecs.vpx',
         '--exclude-module', 'tkinter', '--exclude-module', 'pytest', '--exclude-module', 'playwright',
         '--copy-metadata', 'netifaces-plus', '--add-data', "$root\phonemic\resources:phonemic/resources",
         '--add-data', "$stage\build_info.json:."
     )
+    foreach ($package in @('aiortc','aioice','av','cryptography','dnspython','google-crc32c','ifaddr','pylibsrtp','pyopenssl','pyee')) {
+        $options += @('--copy-metadata', $package)
+    }
     if (Test-Path -LiteralPath $apk -PathType Leaf) {
         $options += @('--add-data', ($apk + ':.'))
     }
@@ -167,7 +189,7 @@ else:
     }
     Assert-PhoneMicOutputIdle
     Get-ChildItem -LiteralPath $fresh | Copy-Item -Destination $out -Recurse -Force
-    foreach ($file in @('LICENSE', 'LICENSE.LGPL.txt', 'NOTICE.txt', 'NOTICE_en.txt', 'README.md', 'LOGO.png')) {
+    foreach ($file in @('LICENSE', 'LICENSE.LGPL.txt', 'NOTICE.txt', 'NOTICE_en.txt', 'NOTICE-Desktop.txt', 'README.md', 'LOGO.png')) {
         Copy-Item -LiteralPath (Join-Path $root $file) -Destination $out -Force
     }
     Copy-Item -LiteralPath (Join-Path $root 'AI-Guide.md') -Destination $out -Force

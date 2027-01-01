@@ -1646,6 +1646,7 @@
         }
 
         makeAuth() {
+            this.desktopNonce = null;
             const auth = { type: 'auth' };
             // 每个连接是独立会话：握手开始时归零 Provider 内部 seq 计数器
             //（服务端每连接新建 Provider，从 0 计数，两端必须对齐）
@@ -1705,6 +1706,7 @@
                     this._authMode = 'tofu_reconnect';
                     this._awaitingTofuApproval = false;
                     this._authenticated = true;
+                    this.desktopNonce = nonce.slice();
                     console.debug('[SEC] TOFU first approval OK, PC key stored');
                     // 回 auth_proof（Provider 加密，seq=0）
                     return this.encrypt({ type: 'auth_proof', nonce: nonce });
@@ -1729,8 +1731,18 @@
             }
             // 乐观判定接入：被拒由随后的 error(code="auth") 或 4001 关闭体现
             this._authenticated = true;
+            this.desktopNonce = msg.nonce.slice();
             console.debug('[SEC] Auth challenge answered, authenticated optimistically');
             return this.encrypt({ type: 'auth_proof', nonce: msg.nonce });
+        }
+
+        desktopBinding() {
+            if (!this.isAuthenticated || !this._pcPublicKeyRaw || this.desktopNonce?.length !== 16)
+                return null;
+            const binding = new Uint8Array(48);
+            binding.set(this._pcPublicKeyRaw);
+            binding.set(this.desktopNonce,32);
+            return binding;
         }
 
         encrypt(msg) {
@@ -5972,7 +5984,7 @@
         }
 
         uiController.onConnectionChange(false, t('status_connecting_text'), 'loading');
-        if (window.attachComposer) window.attachComposer(wsClient, WS_STATUS, WS_CLOSE);
+        if (window.attachComposer) window.attachComposer(wsClient, WS_STATUS, WS_CLOSE, uiController);
         wsClient.connect();
         chatManager.scrollToBottom();
         if (inputBox.value === '') modeToggle.style.display = 'block';

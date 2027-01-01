@@ -40,6 +40,11 @@ final class Endpoint {
         }
     }
 
+    boolean allowsNative() {
+        String host=URI.create(origin).getHost();
+        return origin.startsWith("http://") && localIPv4(host) && !host.startsWith("100.");
+    }
+
     private static boolean localIPv4(String host) {
         if (!IPV4.matcher(host).matches()) return false;
         String[] parts = host.split("[.]");

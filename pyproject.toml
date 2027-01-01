@@ -24,6 +24,8 @@ dependencies = [
     "pynacl>=1.6.0,<2.0.0",
     "msgpack>=1.2.2",
     "markdown-it-py>=4.2.0",
+    "cryptography>=44.0.0",
+    "aiortc==1.18.1; sys_platform == 'win32'",
 ]
 
 [project.scripts]

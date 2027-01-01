@@ -16,6 +16,7 @@ final class LocalClient extends WebViewClient {
     final Endpoint pc;
     private final Context context;
     volatile Share incoming;
+    volatile DesktopBridge bridge;
 
     LocalClient(Endpoint pc, Context context) {
         this.pc = pc;
@@ -23,6 +24,9 @@ final class LocalClient extends WebViewClient {
     }
     @Override public boolean shouldOverrideUrlLoading(WebView web, WebResourceRequest request) {
         return true; // Only the native Connect button may navigate the WebView.
+    }
+    @Override public void onPageFinished(WebView web, String url) {
+        if (bridge!=null) bridge.pageReady(url);
     }
     @Override public WebResourceResponse shouldInterceptRequest(WebView web, WebResourceRequest request) {
         Uri uri = request.getUrl();
@@ -58,6 +62,9 @@ final class LocalClient extends WebViewClient {
             mime = "application/json";
         } else if (path.equals("sodium.js") || path.equals("msgpack.min.js") || path.equals("crypto_providers.js")) {
             mime = "application/javascript";
+        } else if (path.startsWith("video-still/")) {
+            DesktopBridge live=bridge;
+            return live==null ? null : live.takeStill(path);
         } else {
             Share pending = incoming;
             return pending == null ? null : pending.open(context.getContentResolver(), path);

@@ -1,0 +1,1090 @@
+<!-- PhoneMic AI desktop viewer, activated only in the toolbox. -->
+<style>
+#pm-desktop {
+    --dv-bg:#f6f7fa; --dv-surface:#fff; --dv-ink:#192239; --dv-soft:#64718a;
+    --dv-border:#e1e6f0; --dv-active:#204fcf; --dv-light:#e5edff; --dv-stop:#bd3536;
+    background:var(--dv-bg); color:var(--dv-ink); min-height:0; min-width:0;
+    flex:1 1 0; display:flex; flex-direction:column; position:relative;
+    font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+}
+@media (prefers-color-scheme:dark) {
+    #pm-desktop {
+        --dv-bg:#131821; --dv-surface:#202634; --dv-ink:#f0f4ff; --dv-soft:#abb8d0;
+        --dv-border:#353d52; --dv-active:#a7c2ff; --dv-light:#233c70; --dv-stop:#ff9d9e;
+        color-scheme: dark;
+    }
+}
+#pm-desktop, #pm-desktop * { box-sizing:border-box }
+#pm-desktop[hidden], #pm-desktop [hidden], #app.dv-open #chat-list { display:none!important }
+#pm-desktop.dv-recording { flex:0 0 auto }
+#app.dv-tools #pm-toolbox-header { background:var(--bar-bg); flex:none; padding:0 12px!important; gap:8px!important }
+#app.dv-tools #pm-toolbox-header button {
+    padding:0 12px!important; min-height:44px!important; margin:0!important; border:none!important; border-radius:10px!important;
+    background:transparent!important; font-size:14px!important; color:#2153dc!important;
+}
+#app.dv-tools #pm-toolbox-header #return-to-composer { margin-right:auto!important; font-weight:600!important }
+#app.dv-tools #return-to-composer::before { content:"‹"; vertical-align:-1px; font:22px/1 sans-serif; margin-right:6px }
+#app.dv-tools #pm-toolbox-header #get-android { color:#526078!important }
+#app.dv-tools #bottom-bar { --send-btn-bg:#2153dc }
+#app.dv-tools #panel-tabs .tab.active { background:#2153dc }
+#app.dv-tools #panel-tabs .tab { padding:0 8px }
+#app.dv-tools #panel-tabs { max-width:98%; overflow-x:auto; scrollbar-width:none }
+#pm-desktop button, #pm-desktop select {
+    font:inherit; font-weight:500; color:inherit; border:0; margin:0;
+    padding:0 9px; display:inline-flex; align-items:center; justify-content:center; gap:5px;
+    cursor:pointer; white-space:nowrap; touch-action:manipulation; background:transparent;
+    min-width:42px; min-height:44px; border-radius:12px; flex:none;
+}
+#pm-desktop button:disabled { opacity:.45; cursor:default }
+#pm-desktop button:active:not(:disabled) { background:var(--dv-light); color:var(--dv-active) }
+#pm-desktop :focus-visible { outline:2px solid var(--dv-active); outline-offset:-2px }
+#pm-desktop svg { stroke:currentColor; width:19px; height:19px; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; fill:none; flex:none }
+#pm-desktop .dv-head, #pm-desktop .dv-source-row, #pm-desktop #dv-sources, #pm-desktop .dv-actions {
+    display:flex; align-items:center; gap:4px; flex:none; min-width:0;
+}
+#pm-desktop .dv-head {
+    border-bottom:1px solid var(--dv-border); padding:0 10px; background:var(--dv-surface);
+}
+#pm-desktop .dv-head button { color:var(--dv-soft); position:relative; font-size:14px }
+#pm-desktop .dv-head button[aria-pressed=true] { color:var(--dv-active); font-weight:600 }
+#pm-desktop .dv-head button[aria-pressed=true]::after {
+    content:""; position:absolute; height:2px; bottom:0; left:8px; right:8px; background:currentColor; border-radius:2px;
+}
+#pm-desktop #dv-stats { color:var(--dv-soft); margin-left:auto; font-size:12px; white-space:nowrap; font-variant-numeric:tabular-nums }
+#pm-desktop #dv-stop { color:var(--dv-stop); padding:0 4px; font-size:13px }
+#pm-desktop #dv-stop svg { width:14px }
+#pm-desktop #dv-lobby {
+    min-height:0; flex:1; overflow-y:auto; display:flex; flex-direction:column; align-items:center;
+    text-align:center; justify-content:center; justify-content:safe center; padding:16px;
+}
+#pm-desktop #dv-lobby h3 { font-size:20px; margin:12px 0 6px; font-weight:650; color:var(--dv-ink) }
+#pm-desktop #dv-lobby p { font-size:14px; max-width:265px; color:var(--dv-soft); margin:0 0 18px; line-height:1.7 }
+#pm-desktop #dv-lobby .dv-sketch { height:98px; width:160px; color:var(--dv-active); stroke-width:2 }
+#pm-desktop #dv-start { background:#2153dc; color:white; min-height:46px; padding:0 23px; gap:10px; font-size:15px; font-weight:600 }
+#pm-desktop #dv-start:active { background:#183ea7 }
+#pm-desktop #dv-feed { display:flex; flex:1; min-height:0; flex-direction:column; gap:0 }
+#pm-desktop .dv-source-row { padding:3px 6px 3px 10px; gap:2px }
+#pm-desktop #dv-sources {
+    flex:1; overflow-x:auto; gap:6px; scrollbar-width:none; -webkit-overflow-scrolling:touch; overscroll-behavior-x:contain;
+}
+#pm-desktop #dv-sources button { min-height:40px; background:var(--dv-surface); border:1px solid var(--dv-border); font-size:13px; border-radius:11px }
+#pm-desktop #dv-sources button[aria-pressed=true] { color:var(--dv-active); background:var(--dv-light); border-color:transparent; font-weight:600 }
+#pm-desktop #dv-sources svg { width:16px }
+#pm-desktop #dv-sources span { max-width:164px; text-overflow:ellipsis; overflow:hidden }
+#pm-desktop #dv-refresh { padding:0; color:var(--dv-soft) }
+#pm-desktop #dv-stage { flex:1; min-height:0; position:relative; background:#0c1019; overflow:hidden }
+/* Only the actual video rectangle is transparent to the APK's TextureView. */
+html.pm-avc, html.pm-avc body, html.pm-avc #app, html.pm-avc #pm-desktop,
+html.pm-avc #pm-desktop #dv-stage { background:transparent!important }
+body.pm-immersive #app #pm-toolbox-header, body.pm-immersive #app #bottom-bar,
+body.pm-immersive #app #accessory-panel { display:none!important }
+html.pm-avc #pm-desktop .dv-source-row { background:var(--dv-bg) }
+#pm-desktop #dv-pointer {
+    position:absolute; top:0; left:0; width:16px; height:22px; z-index:1;
+    pointer-events:none; will-change:transform; fill:white; stroke:#101828;
+    stroke-width:1.5px; filter:drop-shadow(0 1px 1px #10182866);
+}
+#pm-desktop #dv-player-row { display:flex; gap:10px; align-items:center; font-size:14px; margin:12px 0 }
+#pm-desktop #dv-player-row input { width:20px; height:20px; accent-color:var(--dv-active) }
+#pm-desktop #dv-diagnostics { font-variant-numeric:tabular-nums; overflow-wrap:anywhere }
+#pm-desktop #dv-canvas, #pm-desktop #dv-wheel { touch-action:none }
+#pm-desktop #dv-canvas { width:100%; height:100%; display:block; cursor:zoom-in }
+#pm-desktop.dv-operating #dv-canvas { cursor:crosshair }
+#pm-desktop #dv-wheel {
+    position:absolute; top:50%; right:2px; transform:translateY(-50%); width:40px; height:min(124px,76%); color:white;
+    display:flex; align-items:center; justify-content:center; border-radius:12px;
+}
+#pm-desktop #dv-wheel::before { content:""; width:22px; height:100%; border-radius:11px; background:#101827b3; border:1px solid #ffffff45 }
+#pm-desktop #dv-wheel svg { position:absolute; width:18px }
+#pm-desktop #dv-wheel:active::before { background:#2153dc }
+#pm-desktop #dv-hint {
+    position:absolute; left:50%; transform:translateX(-50%); bottom:8px; max-width:94%; width:max-content; pointer-events:none;
+    padding:7px 11px; border-radius:10px; background:#101827db; color:#fff; text-align:center; font-size:12px;
+}
+#pm-desktop #dv-warning {
+    font-size:12px; padding:6px 12px; color:#8b4307; background:#fff0da; max-height:60px; overflow:auto; flex:none;
+}
+#pm-desktop #dv-box { position:absolute; border:2px solid #a9d4ff; background:#2480fe1a; pointer-events:none; box-shadow:0 0 0 10000px #0c142481 }
+#pm-desktop .dv-actions { padding:4px 7px; background:var(--dv-surface); justify-content:space-around; gap:2px }
+#pm-desktop .dv-actions button { flex:1; padding:0 3px; min-width:0; flex-direction:column; gap:3px; font-size:11px; font-weight:550; color:var(--dv-soft); line-height:1.2 }
+#pm-desktop .dv-actions button[aria-pressed=true], #pm-desktop .dv-actions #dv-input { color:var(--dv-active); background:var(--dv-light) }
+#pm-desktop .dv-actions #dv-input { color:#fff; background:#2153dc }
+#pm-desktop #dv-selection { display:flex; align-items:center; flex:none; padding:4px 8px; gap:6px; background:var(--dv-surface) }
+#pm-desktop #dv-size { flex:1; font-size:12px; color:var(--dv-soft) }
+#pm-desktop #dv-attach { background:#2153dc; color:#fff }
+#pm-desktop #dv-options {
+    border:none; outline:none; margin:auto auto 0; color:var(--dv-ink); background:var(--dv-surface);
+    padding:12px 18px max(14px,env(safe-area-inset-bottom)); border-radius:20px 20px 0 0;
+    width:min(100%,520px); max-width:none; max-height:90%; overflow:auto;
+}
+#pm-desktop #dv-options::backdrop { background:#10182760 }
+#pm-desktop #dv-options h3 { margin:0 auto 0 0; font-size:17px }
+#pm-desktop #dv-options p { font-size:13px; color:var(--dv-soft); margin:10px 0; line-height:1.6 }
+#pm-desktop #dv-options .dv-row { display:flex; align-items:center; gap:3px; flex-wrap:wrap; margin:6px 0 }
+#pm-desktop #dv-options .dv-row button { background:var(--dv-bg); flex:1; padding:0 6px; font-size:13px }
+#pm-desktop #dv-options .dv-row button[aria-pressed=true] { background:var(--dv-light); color:var(--dv-active) }
+#pm-desktop #dv-options #dv-close { flex:none; padding:0; border-radius:50% }
+#pm-desktop #dv-options #dv-tools { width:100%; background:var(--dv-light); color:var(--dv-active) }
+#pm-desktop #dv-shortcuts { max-height:136px; overflow-y:auto; margin-bottom:12px }
+#pm-desktop #dv-shortcuts button { width:100%; max-width:100%; font-size:13px; justify-content:flex-start; gap:8px }
+#pm-desktop #dv-shortcuts span { overflow:hidden; text-overflow:ellipsis }
+#pm-desktop #dv-shortcuts button[aria-pressed=true] { color:var(--dv-active); background:var(--dv-light) }
+#pm-desktop.dv-full {
+    position:fixed; inset:0; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    z-index:70; background:#0c1019; --dv-bg:#101622; --dv-surface:#181f2e; --dv-ink:#f4f8ff;
+    --dv-active:#aed0ff; --dv-light:#253d69; --dv-border:#31394c; --dv-soft:#c5d0e2; --dv-stop:#ffb8b2;
+}
+#pm-desktop.dv-full #dv-feed { flex-direction:row; position:relative }
+#pm-desktop.dv-full #dv-actions { flex-direction:column; width:52px; padding:5px 4px; gap:1px; overflow-y:auto; scrollbar-width:none }
+#pm-desktop.dv-full #dv-actions button { width:100%; min-height:44px }
+#pm-desktop.dv-full #dv-source-row, #pm-desktop.dv-full #dv-head { display:none }
+#pm-desktop.dv-full #dv-warning { position:absolute; z-index:1; top:5px; left:5px; right:58px; border-radius:8px; pointer-events:none }
+#pm-desktop.dv-full #dv-selection { position:absolute; left:6px; bottom:6px; right:6px; border-radius:14px }
+#pm-desktop.dv-full #dv-stage { height:100% }
+#pm-desktop.dv-full #dv-selection:not([hidden]) ~ #dv-actions { display:none }
+#pm-desktop #dv-quick-stop { color:var(--dv-stop); display:none }
+#pm-desktop.dv-full #dv-quick-stop { display:inline-flex }
+#pm-desktop.dv-full #dv-quick-stop svg { width:14px }
+#pm-desktop #dv-compact { position:absolute; right:8px; top:8px; padding:0; width:42px; background:#101827ce; color:white; z-index:3 }
+#pm-desktop.dv-fold #dv-actions { display:none }
+#pm-desktop.dv-full.dv-fold #dv-compact { opacity:.78 }
+#pm-desktop.dv-full #dv-fold { display:flex }
+#pm-desktop #dv-fold { display:none }
+#pm-desktop #dv-fit span { font-variant-numeric:tabular-nums }
+@media (orientation:landscape) and (max-height:424px) {
+    #pm-desktop.dv-full #dv-actions { padding:0 4px; gap:0 }
+    #pm-desktop.dv-full #dv-actions button { min-height:min(44px,11vh) }
+    #pm-desktop.dv-full #dv-actions button span { display:none }
+    #pm-desktop.dv-full #dv-actions button svg { width:20px; height:20px }
+}
+@media (max-width:350px) {
+    #pm-desktop .dv-head { gap:1px; padding:0 6px }
+    #pm-desktop .dv-head button { gap:4px; padding:0 5px }
+    #pm-desktop .dv-head svg { display:none }
+    #pm-desktop #dv-stats { font-size:11px }
+    #pm-desktop .dv-actions { gap:1px; padding:4px 2px }
+    #pm-desktop .dv-actions button { font-size:11px }
+}
+@media (max-height:530px) {
+    #pm-desktop #dv-lobby .dv-sketch { display:none }
+    #pm-desktop #dv-lobby h3 { font-size:17px; margin:0 0 5px }
+    #pm-desktop #dv-lobby p { font-size:13px; margin-bottom:10px }
+    #pm-desktop #dv-lobby { padding:8px }
+    #pm-desktop .dv-source-row { padding-top:0; padding-bottom:0 }
+}
+#pm-desktop.dv-short #dv-lobby .dv-sketch { display:none }
+#pm-desktop.dv-short #dv-lobby h3 { font-size:16px; margin-top:0 }
+#pm-desktop.dv-short #dv-lobby p { font-size:13px; margin-bottom:7px }
+#pm-desktop.dv-compact #dv-source-row { display:none }
+#pm-desktop.dv-compact:not(.dv-full) .dv-actions { padding:1px 0 }
+#pm-desktop.dv-compact:not(.dv-full) .dv-actions button { min-height:40px }
+#pm-desktop.dv-compact:not(.dv-full) .dv-actions span { display:none }
+#app.dv-open.dv-panel #pm-desktop:not(.dv-full) { margin-bottom:45px }
+#app.dv-open.dv-panel #pm-toolbox-header { display:none!important }
+</style>
+<section id="pm-desktop" aria-label="局域网桌面" hidden>
+  <div id="dv-head" class="dv-head">
+    <button id="dv-desktop" data-icon="screen" aria-pressed="true">桌面</button>
+    <button id="dv-records" data-icon="records" aria-pressed="false">记录</button>
+    <span id="dv-stats"></span>
+    <button id="dv-stop" data-icon="stop" hidden>停止</button>
+  </div>
+  <div id="dv-lobby">
+    <svg class="dv-sketch" viewBox="0 0 160 98" aria-hidden="true">
+      <rect x="14" y="6" width="116" height="74" rx="8" fill="var(--dv-surface)"/>
+      <path d="M14 64H130M61 80l-4 11h28l-4-11M46 91h50M67 72h5"/>
+      <path d="M37 42V24h16M88 24h16v18M104 46v8H88M53 54H37v-8" opacity=".22"/>
+      <path d="M63 28l19 11-19 11Z" fill="currentColor"/>
+      <rect x="110" y="33" width="35" height="59" rx="6" fill="var(--dv-light)"/>
+      <path d="M123 39h9M123 86h9"/>
+    </svg>
+    <h3 id="dv-title">电脑实时桌面</h3>
+    <p id="dv-detail" role="status">在同一局域网内查看电脑画面，点击窗口放大，随时调出 AI 输入。</p>
+    <button id="dv-start" data-icon="play">开始共享</button>
+  </div>
+  <div id="dv-feed" hidden>
+    <div id="dv-source-row" class="dv-source-row">
+      <div id="dv-sources" aria-label="选择显示器或窗口"></div>
+      <button id="dv-refresh" data-icon="refresh" aria-label="刷新窗口列表"></button>
+    </div>
+    <div id="dv-warning" role="status" hidden></div>
+    <div id="dv-stage">
+      <svg id="dv-pointer" viewBox="-1 -1 16 22" hidden aria-hidden="true"><path d="M0 0L2 17L6 12L10 19L13 17L9 10L15 10Z"/></svg>
+      <canvas id="dv-canvas" aria-label="电脑实时画面，双指缩放移动"></canvas>
+      <div id="dv-wheel" data-icon="wheel" aria-label="上下滑动滚动电脑页面" hidden></div>
+      <div id="dv-box" hidden></div>
+      <div id="dv-hint" role="status" hidden></div>
+      <button id="dv-compact" data-icon="expand" hidden aria-label="展开工具栏"></button>
+    </div>
+    <div id="dv-selection" hidden>
+      <span id="dv-size">拖动框选截图区域</span>
+      <button id="dv-cancel">取消</button>
+      <button id="dv-attach" disabled>加入草稿</button>
+    </div>
+    <div id="dv-actions" class="dv-actions">
+      <button id="dv-view" data-icon="eye" aria-pressed="true"><span>查看</span></button>
+      <button id="dv-control" data-icon="pointer" aria-pressed="false"><span>操控</span></button>
+      <button id="dv-fit" data-icon="fit"><span>适应</span></button>
+      <button id="dv-crop" data-icon="crop"><span>截图</span></button>
+      <button id="dv-more" data-icon="tune"><span>设置</span></button>
+      <button id="dv-full" data-icon="full"><span>全屏</span></button>
+      <button id="dv-input" data-icon="write"><span>AI 输入</span></button>
+      <button id="dv-fold" data-icon="fold"><span>收起</span></button>
+      <button id="dv-quick-stop" data-icon="stop"><span>停止</span></button>
+    </div>
+  </div>
+  <dialog id="dv-options" aria-labelledby="dv-options-title">
+    <div class="dv-row"><h3 id="dv-options-title">窗口与画质</h3><button id="dv-close" data-icon="close" aria-label="关闭设置"></button></div>
+    <div id="dv-shortcuts" aria-label="快速切换窗口"></div>
+    <p id="dv-diagnostics"></p>
+    <label id="dv-player-row" hidden>
+      <input type="checkbox" id="dv-native" checked>
+      优先使用安卓原生通道（下次共享生效）
+    </label>
+    <div class="dv-row" id="dv-quality">
+      <button data-quality="auto" aria-pressed="true">自动</button>
+      <button data-quality="save">省流</button>
+      <button data-quality="smooth">流畅</button>
+      <button data-quality="hd">高清</button>
+    </div>
+    <div class="dv-row">
+      <button id="dv-out" data-icon="minus" aria-label="缩小"></button>
+      <button id="dv-zoom">100%</button>
+      <button id="dv-in" data-icon="plus" aria-label="放大"></button>
+    </div>
+    <p>查看模式下轻点桌面可聚焦窗口，双指缩放或移动查看区域。放大后自动请求局部画面。</p>
+    <p>操控模式下轻点为左键，长按为右键，按住滑动可拖拽。沿画面右侧滚动条上下滑动可滚动页面。</p>
+    <button id="dv-tools" data-icon="pointer">使用触控板</button>
+  </dialog>
+</section>
+<script>
+(() => {
+    'use strict';
+    const icons = {
+        screen:'M4 4h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V6q0-2 2-2 M12 18v3 M8 21h8',
+        records:'M3 10a9 9 0 1 1 1 7M3 5v5h5M12 7v5l3 2',
+        window:'M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2ZM3 9h18M6 6.5h.1m3 0h.1',
+        play:'M6 4l13 8-13 8z', stop:'M5 5h14v14H5Z',
+        refresh:'M20 10a8 8 0 1 0 0 5M20 4v6h-6',
+        eye:'M2 12Q12 -4 22 12Q12 28 2 12ZM15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0',
+        pointer:'M4 3l4 17 3-7 7-3zM13 13l6 7',
+        fit:'M3 8V4h5M16 4h5v4M3 16v4h5M16 20h5v-4M9 12h6M12 9v6',
+        crop:'M8 3v13h13M3 8h13v13',
+        tune:'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+        full:'M3 8V3h5M16 3h5v5M3 16v5h5M16 21h5v-5',
+        restore:'M8 3v5H3M16 3v5h5M8 21v-5H3M16 21v-5h5',
+        write:'M5 20l1-5L18 3l4 4-12 12zM15 6l4 4M13 20h8',
+        wheel:'M7 8l5-5 5 5M7 16l5 5 5-5',
+        close:'M6 6l12 12M6 18L18 6',minus:'M5 12h14',plus:'M5 12h14M12 5v14',
+        fold:'M8 6l6 6-6 6', expand:'M15 6l-6 6 6 6'
+    };
+    function icon(id) {
+        const ns = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(ns,'svg');
+        svg.setAttribute('viewBox','0 0 24 24');
+        svg.setAttribute('aria-hidden','true');
+        const path = document.createElementNS(ns,'path');
+        path.setAttribute('d',icons[id]);
+        if (id === 'stop') path.setAttribute('fill','currentColor');
+        svg.append(path);
+        return svg;
+    }
+    const clamp = (v,min,max) => Math.min(max,Math.max(min,v));
+    const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
+    const middle = (a,b) => ({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
+    const contains = (r,p) => p.x >= r[0] && p.x <= r[0]+r[2] && p.y >= r[1] && p.y <= r[1]+r[3];
+    const whole = [0,0,1,1];
+    window.mountDesktop = function(api) {
+        const root = document.getElementById('pm-desktop');
+        const app = document.getElementById('app');
+        const $ = name => document.getElementById('dv-' + name);
+        app.insertBefore(root,document.getElementById('chat-list'));
+        root.querySelectorAll('[data-icon]').forEach(node => {
+            node.prepend(icon(node.dataset.icon));
+            if (node.textContent && !node.hasAttribute('aria-label')) node.setAttribute('aria-label',node.textContent);
+        });
+
+        const canvas = $('canvas');
+        const ctx = canvas.getContext('2d',{alpha:true});
+        const marker = $('pointer');
+        try { $('native').checked = localStorage.getItem('pm.native')!=='off'; } catch (_) {}
+        $('native').onchange=()=>{
+            try { localStorage.setItem('pm.native',$('native').checked?'on':'off'); } catch (_) {}
+        };
+        const touches = new Map();
+        let visible=false, records=false, online=false, phase='idle', stateText='', requested=false;
+        let source='', kind='', sources=[], switching=false, generation=0, sourceEpoch=0, scene;
+        let control=false, full=false, crop=false, selection=null, capturing=false;
+        let width=0, height=0, zoom=1, center={x:.5,y:.5}, quality='auto', lastView='';
+        let base=null, detail=null, cursor=null, warning='', lastSeq=-1, frameAt=0, background=false;
+        let fps=0, rtt=null, windowStart=0, frames=0;
+        let gesture=null, drag=null, wheel=null, lastClick=null;
+        let route='',codec='',pixelsIn='',encodeTime='',remembered=false,lastHint=0,pendingSnap=null;
+        let viewTimer, hintTimer, switchTimer, startTimer;
+        const active = () => visible && !records && online && requested && phase==='active';
+        const send = (action,data={}) => {
+            if (!online) return false;
+            try { return api.send({action,...data})!==false; } catch (_) { return false; }
+        };
+        function hint(message, delay=2300) {
+            clearTimeout(hintTimer);
+            $('hint').textContent=message;
+            $('hint').hidden=!message;
+            if (delay && message) hintTimer=setTimeout(()=>{ $('hint').hidden=true; },delay);
+        }
+
+        function renderState() {
+            const live=active(), waiting=phase==='pending';
+            root.hidden=!visible;
+            root.dataset.active=live?'yes':'no';
+            root.dataset.state=phase;
+            root.classList.toggle('dv-recording',records);
+            app.classList.toggle('dv-tools',visible);
+            app.classList.toggle('dv-open',visible && !records);
+            $('records').setAttribute('aria-pressed',String(records));
+            $('desktop').setAttribute('aria-pressed',String(!records));
+            $('feed').hidden=!live;
+            $('lobby').hidden=records || live;
+            $('start').hidden=!online || waiting || phase==='unavailable';
+            $('start').textContent='';
+            $('start').append(icon('play'),phase==='error'?'重试':'开始共享');
+            $('stop').hidden=!(live || waiting);
+            $('stop').replaceChildren(icon('stop'),waiting?'取消':'停止');
+            $('stats').textContent=live?'连接中':'';
+            $('title').textContent=!online?'等待手机连接':waiting?'请在电脑上允许共享':
+                phase==='unavailable'?'桌面共享不可用':phase==='error'?'暂时无法共享':'电脑实时桌面';
+            $('detail').textContent=!online?'连接恢复后，可以重新开始共享。':
+                stateText || (waiting?'允许后，当前手机即可查看桌面。':
+                window.phoneMicNative?.available ?
+                '首次共享可在电脑上选择「允许并记住这台手机」。以后在同一局域网内点一下就能开始。' :
+                '在同一局域网内查看电脑画面，点选窗口放大，随时调出 AI 输入。');
+            if (live) { stats(); resize(); }
+        }
+        function markSources(scroll=false) {
+            for (const button of $('sources').children) {
+                const selected=button.dataset.source===source;
+                button.setAttribute('aria-pressed',String(selected));
+                if (scroll && selected) {
+                    const row=$('sources');
+                    const pos=button.getBoundingClientRect(), bounds=row.getBoundingClientRect();
+                    if (pos.left<bounds.left || pos.right>bounds.right)
+                        row.scrollLeft += pos.left - bounds.left - 8;
+                }
+            }
+        }
+        function renderSources(items) {
+            sources=items;
+            const scroller=$('sources'), left=scroller.scrollLeft;
+            const list=document.createDocumentFragment();
+            const shortcuts=$('shortcuts');
+            shortcuts.replaceChildren();
+            for (const item of items) {
+                const b=document.createElement('button'), title=document.createElement('span');
+                title.textContent=item.label || (item.kind==='monitor'?'桌面':'窗口');
+                b.title=title.textContent;
+                b.dataset.source=item.id;
+                b.append(icon(item.kind==='window'?'window':'screen'),title);
+                const shortcut=b.cloneNode(true);
+                shortcut.setAttribute('aria-pressed',String(item.id===source));
+                shortcut.onclick=()=>{ $('options').close(); choose(item.id); };
+                shortcuts.append(shortcut);
+                b.onclick=()=>choose(item.id);
+                list.append(b);
+            }
+            scroller.replaceChildren(list);
+            scroller.scrollLeft=left;
+            markSources();
+        }
+        function stats() {
+            const info=[fps ? fps+' FPS' : frameAt ? '静止' : '连接中'];
+            if (Number.isFinite(rtt)) info.push(Math.round(rtt)+' ms');
+            $('stats').textContent=info.join(' · ');
+            const label=sources.find(item=>item.id===source)?.label || '';
+            const text=[label,route,codec,pixelsIn,encodeTime,remembered?'已记住此手机':'',...info];
+            $('diagnostics').textContent=text.filter(Boolean).join(' · ');
+            $('player-row').hidden=!window.phoneMicNative?.available;
+        }
+        function setControl(value) {
+            cancelGesture();
+            control=value;
+            root.classList.toggle('dv-operating',value);
+            $('view').setAttribute('aria-pressed',String(!value));
+            $('control').setAttribute('aria-pressed',String(value));
+            $('wheel').hidden=!value || crop;
+        }
+        function fold(value) {
+            root.classList.toggle('dv-fold',value);
+            $('compact').hidden=!value;
+        }
+        function fullscreen(value) {
+            cancelGesture();
+            fold(false);
+            if (full===value) return;
+            full=value;
+            root.classList.toggle('dv-full',full);
+            $('full').setAttribute('aria-label',full?'退出全屏':'全屏');
+            $('full').replaceChildren(icon(full?'restore':'full'),Object.assign(document.createElement('span'),{textContent:full?'退出':'全屏'}));
+            api.full?.(full);
+            resize();
+        }
+        function wipe() {
+            surfaceGeometry='';
+            document.documentElement.classList.remove('pm-avc');
+            marker.setAttribute('hidden','');
+            clearTimeout(pendingSnap);
+            pendingSnap=null;
+            route=codec=pixelsIn=encodeTime='';
+            lastHint=0;
+            sourceEpoch++;
+            cancelGesture();
+            clearTimeout(viewTimer); clearTimeout(switchTimer);
+            switching=false;
+            if ($('options').open) $('options').close();
+            selection=null; crop=false; capturing=false;
+            $('box').hidden=$('selection').hidden=true;
+            $('actions').hidden=false;
+            $('warning').textContent=warning='';
+            $('warning').hidden=true;
+            background=false;
+            $('control').disabled=false;
+            hint('');
+            setControl(false);
+            scene=undefined;
+            base=detail=cursor=null;
+            lastSeq=-1; frameAt=frames=fps=0; rtt=null; windowStart=performance.now();
+            zoom=1; center={x:.5,y:.5}; width=height=0; lastView='';
+            canvas.width=1; canvas.height=1;
+        }
+        function stop(message='',notify=true) {
+            if (requested && notify) {
+                cancelGesture();
+                send('stop');
+            }
+            generation++;
+            clearTimeout(startTimer);
+            requested=false; phase='stopped'; stateText=message;
+            wipe();
+            source=''; kind='';
+            renderSources([]);
+            fullscreen(false);
+            renderState();
+        }
+        function show() {
+            visible=true;
+            records=false;
+            renderState();
+            if (online) send('info');
+        }
+        function hide() {
+            visible=false;
+            stop();
+        }
+        function connected(value) {
+            online=!!value;
+            if (!online) stop('',false);
+            else if (visible) {
+                renderState();
+                if (!records && !requested) send('info');
+            }
+        }
+        function choose(id, point) {
+            if (!active() || capturing || switching) return;
+            cancelGesture();
+            if (crop) endCrop();
+            setControl(false);
+            switching=true;
+            hint('正在切换窗口…',0);
+            const sent=point ? send('pick',{source,scene,x:point.x,y:point.y}) : send('select',{source:id});
+            if (!sent) return stop('连接已中断，请重新开始共享。');
+            switchTimer=setTimeout(()=>{
+                if (switching) stop('窗口切换没有响应，已暂停共享。');
+            },5500);
+        }
+        function handleState(f) {
+            if (!visible || records || !online) return;
+            if (f.state==='active') {
+                if (!requested) return;
+                remembered=!!f.remembered;
+                clearTimeout(startTimer);
+                phase='active';
+                if (f.source && (source!==f.source || switching)) {
+                    wipe(); source=f.source;
+                    hint('等待画面…',0);
+                }
+                if (Array.isArray(f.sources)) renderSources(f.sources);
+                kind=sources.find(item=>item.id===source)?.kind || f.kind || kind;
+                renderState(); markSources(!!f.source);
+                if (f.message) hint(f.message);
+            } else if (f.state==='pending') {
+                if (!requested || active()) return;
+                phase='pending'; stateText=f.message || '';
+                renderState();
+            } else if (f.state==='idle') {
+                if (requested) return;
+                phase='idle'; stateText=f.message || '';
+                renderState();
+            } else if (['unavailable','stopped','error'].includes(f.state)) {
+                stop(f.message || '',false);
+                phase=f.state; renderState();
+            }
+        }
+
+
+        // All transforms operate in CSS pixels. Frames carry a normalized crop of
+        // the original physical monitor/window. Touch mapping must invert both.
+        function geometry() {
+            const w=canvas.clientWidth, h=canvas.clientHeight;
+            if (!w || !h || !width || !height) return null;
+            const scale=Math.min(w/width,h/height)*zoom;
+            const dw=width*scale, dh=height*scale;
+            const mx=Math.min(.5,w/dw/2), my=Math.min(.5,h/dh/2);
+            center.x=clamp(center.x,mx,1-mx);
+            center.y=clamp(center.y,my,1-my);
+            return {w,h,dw,dh,left:w/2-center.x*dw,top:h/2-center.y*dh,
+                    rect:[center.x-mx,center.y-my,2*mx,2*my]};
+        }
+        function normalized(point, box=geometry()) {
+            return {x:(point.x-box.left)/box.dw,y:(point.y-box.top)/box.dh};
+        }
+        function requestView(force=false, refresh=false) {
+            clearTimeout(viewTimer);
+            const box=geometry();
+            if (!box || !active() || switching || crop) return;
+            const rect=box.rect.map(v=>Math.round(v*1e6)/1e6);
+            rect[2]=Math.min(rect[2],1-rect[0]);
+            rect[3]=Math.min(rect[3],1-rect[1]);
+            const key=rect.join('/')+quality;
+            if ((force || key!==lastView) && send('view',{rect,quality,refresh})) lastView=key;
+        }
+        function settling(delay=130) {
+            clearTimeout(viewTimer);
+            viewTimer=setTimeout(()=>requestView(),delay);
+        }
+        function resize() {
+            root.classList.toggle('dv-short',root.clientHeight<360);
+            root.classList.toggle('dv-compact',root.clientHeight<230);
+            if (!active()) return;
+            const ratio=Math.min(4.5,devicePixelRatio||1,
+                Math.sqrt(8400000/Math.max(1,canvas.clientWidth*canvas.clientHeight)));
+            const cw=Math.round(canvas.clientWidth*ratio), ch=Math.round(canvas.clientHeight*ratio);
+            if (cw && ch && (canvas.width!==cw || canvas.height!==ch)) {
+                surfaceGeometry='';
+                canvas.width=cw; canvas.height=ch;
+                if (touches.size) cancelGesture();
+                draw();
+                if (crop) showSelection();
+                else settling();
+            }
+            if (!cw || !ch) cancelGesture();
+        }
+        function magnify(factor, around) {
+            const g=geometry();
+            if (!g || crop || switching) return;
+            const anchor=around || {x:g.w/2,y:g.h/2};
+            const point=normalized(anchor,g);
+            const next=clamp(zoom*factor,1,8);
+            center.x=point.x-(anchor.x-g.w/2)/(g.dw*next/zoom);
+            center.y=point.y-(anchor.y-g.h/2)/(g.dh*next/zoom);
+            zoom=next;
+            draw(); settling();
+        }
+        function fit() {
+            cancelGesture();
+            zoom=1; center={x:.5,y:.5};
+            draw(); requestView(true);
+        }
+        function drawPointer(b=geometry()) {
+            if (!cursor || !b || !detail || crop || !contains(detail.rect,{x:cursor[0],y:cursor[1]})) {
+                marker.setAttribute('hidden','');
+                return;
+            }
+            marker.removeAttribute('hidden');
+            marker.style.transform='translate3d('+(b.left+cursor[0]*b.dw-1)+'px,'+
+                (b.top+cursor[1]*b.dh-1)+'px,0)';
+        }
+        let surfaceGeometry='';
+        function draw() {
+            const b=geometry();
+            if (!b) return;
+            const native=detail?.native;
+            document.documentElement.classList.toggle('pm-avc',!!native);
+            const r=detail?.rect;
+            let box=null, geo='';
+            if (native) {
+                const bounds=canvas.getBoundingClientRect();
+                const x=b.left+r[0]*b.dw, y=b.top+r[1]*b.dh, w=r[2]*b.dw, h=r[3]*b.dh;
+                box={x,y,w,h};
+                geo=[native,bounds.left,bounds.top,canvas.width,canvas.height,x,y,w,h,innerWidth,innerHeight].join('/');
+                if (geo!==surfaceGeometry) window.phoneMicNative?.position(native,{
+                    x:(bounds.left+x)/innerWidth,y:(bounds.top+y)/innerHeight,
+                    width:w/innerWidth,height:h/innerHeight
+                });
+            }
+            if (!native || geo!==surfaceGeometry) {
+                ctx.setTransform(canvas.width/b.w,0,0,canvas.height/b.h,0,0);
+                ctx.imageSmoothingEnabled=true;
+                ctx.imageSmoothingQuality='high';
+                ctx.fillStyle='#0c1019'; ctx.fillRect(0,0,b.w,b.h);
+                if (box) {
+                    ctx.clearRect(box.x,box.y,box.w,box.h);
+                } else {
+                    const layer=({image,rect:r})=>ctx.drawImage(image,
+                        b.left+r[0]*b.dw,b.top+r[1]*b.dh,r[2]*b.dw,r[3]*b.dh);
+                    if (base && detail!==base) {
+                        ctx.globalAlpha=.5; layer(base); ctx.globalAlpha=1;
+                    }
+                    if (detail) layer(detail);
+                }
+                surfaceGeometry=geo;
+            }
+            drawPointer(b);
+            const fitText=zoom<=1.01?'适应':zoom.toFixed(1)+'×';
+            if ($('fit').lastChild.textContent!==fitText) $('fit').lastChild.textContent=fitText;
+            const label=Math.round(zoom*100)+'%';
+            if ($('zoom').textContent!==label) $('zoom').textContent=label;
+        }
+        function storeImage(bitmap,rect) {
+            const isBase=rect[0]===0 && rect[1]===0 && rect[2]===1 && rect[3]===1;
+            // Reuse backing surfaces across frames. Never retain inbound ImageBitmaps.
+            let slot=isBase?base:(detail===base?null:detail);
+            if (!slot) slot={image:document.createElement('canvas')};
+            const image=slot.image;
+            const w=bitmap.videoWidth||bitmap.naturalWidth||bitmap.width;
+            const h=bitmap.videoHeight||bitmap.naturalHeight||bitmap.height;
+            if (!(w>0 && h>0 && w*h<=20000000)) throw Error('invalid image');
+            if (image.width!==w || image.height!==h) { image.width=w; image.height=h; }
+            image.getContext('2d',{alpha:false}).drawImage(bitmap,0,0);
+            slot.rect=rect;
+            if (isBase) base=slot;
+            detail=slot;
+        }
+        function renderFrame(frame,bitmap) {
+            const {w,h,rect=whole}=frame;
+            if (!(w>0 && h>0 && Array.isArray(rect) && rect.length===4 && rect.every(Number.isFinite)
+                    && rect[2]>0 && rect[3]>0)) return;
+            const first=!detail;
+            const nativeFrame=frame.native && frame.format==='h264';
+            if (!bitmap && !nativeFrame && first) {
+                if (lastSeq<0) send('view',{rect:whole.slice(),quality});
+                lastSeq=frame.seq;
+                return;
+            }
+            lastSeq=frame.seq;
+            // The window at a point may have changed while a finger was held.
+            // Retire pending taps, but preserve pan/zoom and a drag that already
+            // owns a mouse-down. Moving a desktop window changes the hit map.
+            if (scene!==frame.scene) {
+                const panning=gesture?.mode==='pinch'||(gesture?.mode==='view' && gesture.moved);
+                if (!panning && !drag) cancelGesture();
+                else {
+                    lastClick=wheel=null;
+                }
+                scene=frame.scene;
+            }
+            if ((frame.warning||'')!==warning) {
+                warning=frame.warning||'';
+                $('warning').textContent=warning;
+                $('warning').hidden=!warning;
+            }
+            background=frame.blocked===true || warning.includes('后台');
+            if (background && control) setControl(false);
+            $('control').disabled=background;
+            if (width && (w!==width || h!==height)) {
+                cancelGesture(); setControl(false); base=null; detail=null;
+                if (!bitmap && !nativeFrame) { canvas.width=1; return; }
+            }
+            width=w; height=h; kind=frame.kind||kind;
+            if (nativeFrame) {
+                detail={native:frame.native,rect};
+                base=null;
+                codec=frame.encoder || 'H.264';
+            } else if (bitmap) {
+                if (detail?.native) detail=null;
+                storeImage(bitmap,rect);
+            }
+            if (frame.format!=='same') {
+                route=frame.native?(frame.format==='png'?'原生 · 无损定帧':'原生 H.264'):
+                      frame.rtc?'WebRTC':frame.lossless?'无损定帧':'兼容图像';
+                if (!frame.native) codec='';
+                if (frame.vw) pixelsIn=frame.vw+' × '+frame.vh;
+                else if (bitmap) pixelsIn=bitmap.width+' × '+bitmap.height;
+                if (Number.isFinite(frame.encodeMs)) encodeTime='编码 '+Math.round(frame.encodeMs)+' ms';
+            }
+            if (performance.now()-lastHint>=95 || first)
+                cursor=Array.isArray(frame.cursor)?frame.cursor:null;
+            frameAt=performance.now();
+            if (Number.isFinite(frame.rtt) && frame.rtt>=0) rtt=frame.rtt;
+            if (bitmap || nativeFrame) frames++;
+            if (frameAt-windowStart>=950) {
+                fps=Math.round(frames*1000/(frameAt-windowStart));
+                frames=0; windowStart=frameAt;
+            }
+            if (first) {
+                resize();
+                hint(kind==='monitor'?'轻点窗口聚焦，双指缩放':'双指缩放，切到「操控」即可点击');
+                if (quality!=='auto') requestView(true);
+            }
+            if (bitmap || nativeFrame || first) draw(); else drawPointer();
+            stats();
+            if (frame.snapshot && pendingSnap && bitmap) {
+                clearTimeout(pendingSnap); pendingSnap=null;
+                beginCrop();
+            }
+        }
+        async function onFrame(f) {
+            const epoch=sourceEpoch, session=generation;
+            let bitmap=f.bitmap;
+            const valid=()=>active() && session===generation && epoch===sourceEpoch &&
+                f.source===source && !switching && !crop && (lastSeq<0 || f.seq>lastSeq);
+            try {
+                if (!valid()) return;
+                if (!bitmap && f.jpeg?.length) {
+                    const blob=new Blob([f.jpeg],{type:f.lossless||f.format==='png'?'image/png':'image/jpeg'});
+                    if (typeof createImageBitmap==='function') bitmap=await createImageBitmap(blob);
+                    else {
+                        const img=new Image();
+                        img.src=URL.createObjectURL(blob);
+                        try { await img.decode(); bitmap=img; } finally { URL.revokeObjectURL(img.src); }
+                    }
+                }
+                if (valid()) renderFrame(f,bitmap);
+            } catch (_) {
+                if (valid()) hint('画面解码失败，正在请求新帧');
+                if (valid()) requestView(true,true);
+            } finally {
+                bitmap?.close?.();
+                if (active() && session===generation) send('ack',{seq:f.seq,stamp:f.stamp,native:f.native});
+            }
+        }
+
+        // Frame selection freezes the native-resolution image, not a screenshot
+        // of the phone. Cursor, toolbar, hints and letterboxing are never included.
+        function beginCrop() {
+            if (!detail || switching) return hint('等待新的画面');
+            if (detail.native) {
+                if (pendingSnap) return;
+                pendingSnap=setTimeout(()=>{ pendingSnap=null; hint('没有收到截图，请重试'); },4000);
+                send('native',{id:detail.native,op:'snapshot'});
+                hint('正在获取原始画面…');
+                return;
+            }
+            cancelGesture(); clearTimeout(viewTimer);
+            crop=true; selection=null; fold(false);
+            $('wheel').hidden=true; $('actions').hidden=true;
+            $('selection').hidden=false;
+            hint(''); draw(); showSelection();
+        }
+        function endCrop() {
+            cancelGesture();
+            crop=false; selection=null;
+            $('box').hidden=$('selection').hidden=true;
+            $('actions').hidden=false;
+            $('wheel').hidden=!control;
+            draw();
+            // The desktop may have changed and become idle while selection
+            // was frozen. Ask for pixels even when the crop did not change.
+            requestView(true,true);
+        }
+        function pixels() {
+            if (!selection || !detail) return null;
+            const {image,rect:r}=detail, {a,b}=selection;
+            const x1=Math.round((Math.min(a.x,b.x)-r[0])/r[2]*image.width);
+            const y1=Math.round((Math.min(a.y,b.y)-r[1])/r[3]*image.height);
+            const x2=Math.round((Math.max(a.x,b.x)-r[0])/r[2]*image.width);
+            const y2=Math.round((Math.max(a.y,b.y)-r[1])/r[3]*image.height);
+            return {x:x1,y:y1,w:x2-x1,h:y2-y1};
+        }
+        function showSelection() {
+            const box=$('box'), pixel=pixels(), g=geometry();
+            box.hidden=!selection || !g;
+            $('size').textContent=pixel?pixel.w+' × '+pixel.h+' px':'拖动框选截图区域';
+            $('attach').disabled=capturing || !pixel || pixel.w<3 || pixel.h<3;
+            $('cancel').disabled=capturing;
+            if (box.hidden) return;
+            const {a,b}=selection;
+            Object.assign(box.style,{
+                left:(g.left+Math.min(a.x,b.x)*g.dw)+'px',top:(g.top+Math.min(a.y,b.y)*g.dh)+'px',
+                width:Math.abs(a.x-b.x)*g.dw+'px',height:Math.abs(a.y-b.y)*g.dh+'px'
+            });
+        }
+        async function attach() {
+            if (!selection || !crop || !active() || capturing) return;
+            const epoch=sourceEpoch;
+            const current=()=>epoch===sourceEpoch && crop && active();
+            const {x,y,w,h}=pixels();
+            capturing=true; showSelection();
+            try {
+                const result=document.createElement('canvas');
+                result.width=w; result.height=h;
+                result.getContext('2d').drawImage(detail.image,x,y,w,h,0,0,w,h);
+                const blob=await new Promise(resolve=>result.toBlob(resolve,'image/png'));
+                if (!blob || !current()) return;
+                const accepted=await api.attach(new File([blob],'电脑截图-'+Date.now()+'.png',{type:'image/png'}));
+                if (current() && accepted) endCrop();
+                else if (current()) hint('未加入草稿，请检查图片数量');
+            } catch (_) {
+                if (current()) hint('截图失败，请重新选择');
+            } finally {
+                if (epoch===sourceEpoch) { capturing=false; showSelection(); }
+            }
+        }
+
+        function pointOf(e) {
+            const bounds=canvas.getBoundingClientRect();
+            return {x:e.clientX-bounds.left,y:e.clientY-bounds.top};
+        }
+        function currentPoint(p) {
+            if (!detail || !geometry()) return null;
+            const q=normalized(p);
+            return contains(whole,q) && contains(detail.rect,q) ? q : null;
+        }
+        function operable() {
+            return active() && !switching && !background && control && !crop &&
+                !!detail && performance.now()-frameAt<2500;
+        }
+        function pointer(command,point,delta=0) {
+            if (command!=='up' && !operable()) return false;
+            if (command!=='wheel') {
+                cursor=[point.x,point.y];
+                lastHint=performance.now();
+                drawPointer();
+            }
+            return send('pointer',{source,scene,kind:command,x:point.x,y:point.y,delta});
+        }
+        function releaseDrag() {
+            if (drag) pointer('up',drag);
+            drag=null;
+        }
+        function cancelGesture() {
+            releaseDrag();
+            touches.clear();
+            lastClick=gesture=wheel=null;
+        }
+        function click(p,point) {
+            // Send both physical clicks immediately. Windows interprets the
+            // pair using the user's system double-click interval.
+            const now=performance.now();
+            const again=lastClick && now-lastClick.time<280 && distance(p,lastClick.p)<12;
+            pointer('click',again?lastClick.point:point);
+            lastClick=again?null:{p,point,time:now};
+        }
+        function startPinch() {
+            const [a,b]=touches.values();
+            lastClick=null;
+            releaseDrag();
+            const g=geometry();
+            gesture={mode:'pinch',sep:Math.max(1,distance(a,b)),anchor:normalized(middle(a,b),g),startZoom:zoom,g};
+        }
+        function pinch() {
+            const [a,b]=touches.values();
+            const mid=middle(a,b), {anchor,sep,startZoom,g}=gesture;
+            zoom=clamp(startZoom*distance(a,b)/sep,1,8);
+            center={x:anchor.x-(mid.x-g.w/2)/(g.dw*zoom/startZoom),
+                    y:anchor.y-(mid.y-g.h/2)/(g.dh*zoom/startZoom)};
+            draw(); settling();
+        }
+        function capturePointer(el,id) {
+            try { el.setPointerCapture(id); } catch (_) { /* pointer already ended */ }
+        }
+        canvas.onpointerdown=e=>{
+            if (!active() || !detail || !geometry() || switching || capturing || e.button>0) return;
+            e.preventDefault();
+            if (crop && touches.size) return;
+            if (touches.size>1) { cancelGesture(); return; }
+            const p=pointOf(e), point=currentPoint(p);
+            if (!point && !touches.size && (control || crop)) return;
+            capturePointer(canvas,e.pointerId);
+            touches.set(e.pointerId,p);
+            if (touches.size===2) return startPinch();
+            gesture={p,point,g:geometry(),from:{...center},at:performance.now(),
+                     moved:false,mode:crop?'crop':control?'control':'view'};
+            if (crop) { selection={a:point,b:point}; showSelection(); }
+        };
+        canvas.onpointermove=e=>{
+            if (!touches.has(e.pointerId) || !gesture) return;
+            const p=pointOf(e);
+            touches.set(e.pointerId,p);
+            if (gesture.mode==='pinch') {
+                if (touches.size===2) pinch();
+                return;
+            }
+            const {mode,g,from,point,p:start}=gesture;
+            if (mode==='crop') {
+                const q=normalized(p,g), r=detail.rect;
+                selection.b={x:clamp(q.x,r[0],r[0]+r[2]),y:clamp(q.y,r[1],r[1]+r[3])};
+                showSelection(); return;
+            }
+            if (!gesture.moved && distance(start,p)<7) return;
+            gesture.moved=true;
+            if (mode==='view') {
+                center={x:from.x-(p.x-start.x)/g.dw,y:from.y-(p.y-start.y)/g.dh};
+                draw(); settling();
+            } else {
+                const next=currentPoint(p);
+                if (!next || !operable()) { cancelGesture(); return; }
+                if (!drag) {
+                    if (!pointer('down',point)) { cancelGesture(); return; }
+                    drag=point;
+                }
+                const now=performance.now();
+                if (now-(gesture.motionAt||0)>16) {
+                    pointer('move',next);
+                    drag=next;
+                    gesture.motionAt=now;
+                }
+            }
+        };
+        canvas.onpointerup=e=>{
+            if (!touches.has(e.pointerId) || !gesture) return;
+            const p=pointOf(e), point=currentPoint(p);
+            const {mode,moved,p:start,at}=gesture;
+            if (mode==='crop') canvas.onpointermove(e);
+            touches.delete(e.pointerId);
+            if (mode==='pinch') {
+                if (!touches.size) { gesture=null; settling(65); }
+                return;
+            }
+            gesture=null;
+            if (mode==='crop') return;
+            if (drag) {
+                if (point && operable()) { pointer('move',point); drag=point; }
+                releaseDrag();
+                return;
+            }
+            if (moved || distance(start,p)>7 || !point) return;
+            if (mode==='view') {
+                if (kind==='monitor') choose(null,point);
+                else hint('切换到「操控」即可点击此窗口');
+                return;
+            }
+            if (!operable()) return hint('等待实时画面更新');
+            if (performance.now()-at>=470) pointer('right',point);
+            else click(p,point);
+        };
+        canvas.onpointercancel=cancelGesture;
+        canvas.onlostpointercapture=e=>{ if (touches.has(e.pointerId)) cancelGesture(); };
+        canvas.oncontextmenu=e=>e.preventDefault();
+        canvas.onwheel=e=>{
+            e.preventDefault();
+            if (!active() || switching || crop || !detail) return;
+            const p=pointOf(e), point=currentPoint(p);
+            if (!point) return;
+            if (control && !e.ctrlKey) pointer('wheel',point,-Math.sign(e.deltaY));
+            else magnify(e.deltaY<0?1.25:.8,p);
+        };
+        $('wheel').onpointerdown=e=>{
+            if (!operable()) return;
+            capturePointer($('wheel'),e.pointerId);
+            wheel={id:e.pointerId,y:e.clientY};
+        };
+        $('wheel').onpointermove=e=>{
+            if (wheel?.id!==e.pointerId || !operable()) return;
+            const steps=Math.trunc((wheel.y-e.clientY)/13);
+            if (steps) {
+                const point={...center};
+                if (contains(detail.rect,point)) pointer('wheel',point,clamp(steps,-5,5));
+                wheel.y=e.clientY;
+            }
+        };
+        $('wheel').onpointerup=$('wheel').onpointercancel=$('wheel').onlostpointercapture=()=>{ wheel=null; };
+
+        $('desktop').onclick=()=>{
+            if (!records) return;
+            records=false; renderState(); send('info');
+        };
+        $('records').onclick=()=>{
+            if (!records) { records=true; stop(); window._adjustViewport?.(); }
+        };
+        $('start').onclick=()=>{
+            if (!visible || records || requested || !online || phase==='unavailable') return;
+            phase='pending'; requested=true; stateText='';
+            renderState();
+            startTimer=setTimeout(()=>{
+                if (phase==='pending') stop('没有收到共享许可，请在电脑上确认。');
+            },45000);
+            if (!send('start',{quality,native:$('native').checked})) stop('无法连接电脑，请稍后重试。');
+        };
+        $('stop').onclick=$('quick-stop').onclick=()=>stop('已停止共享。');
+        $('refresh').onclick=()=>{ if (active()) send('list'); };
+        $('view').onclick=()=>{
+            setControl(false);
+            hint(kind==='monitor'?'轻点桌面聚焦窗口，双指缩放':'拖动画面或双指缩放');
+        };
+        $('control').onclick=()=>{
+            if (!detail || switching) return hint('等待新的画面');
+            if (background) return hint('请先切换到可操作的窗口');
+            setControl(true); hint('轻点左键，长按右键，右侧滑动滚页');
+        };
+        $('full').onclick=()=>fullscreen(!full);
+        $('fold').onclick=()=>fold(true);
+        $('compact').onclick=()=>fold(false);
+        $('input').onclick=()=>{
+            cancelGesture();
+            if (api.input()===false) hint('请先处理工具箱里的草稿或传输');
+        };
+        $('fit').onclick=fit;
+        $('crop').onclick=beginCrop;
+        $('cancel').onclick=endCrop;
+        $('attach').onclick=attach;
+        $('more').onclick=()=>{ stats(); $('options').showModal(); };
+        $('close').onclick=()=>$('options').close();
+        $('tools').onclick=()=>{
+            $('options').close();
+            fullscreen(false);
+            api.tools();
+        };
+        $('out').onclick=()=>magnify(.7);
+        $('in').onclick=()=>magnify(1.5);
+        $('zoom').onclick=fit;
+        $('quality').onclick=e=>{
+            const button=e.target.closest('button');
+            if (!button) return;
+            quality=button.dataset.quality;
+            for (const key of $('quality').children)
+                key.setAttribute('aria-pressed',String(key===button));
+            requestView(true);
+        };
+        function handle(frame) {
+            if (frame.type==='desktop_cursor') {
+                if (active() && !switching && !crop && detail && source===frame.source && scene===frame.scene) {
+                    cursor=frame.cursor;
+                    lastHint=performance.now();
+                    drawPointer();
+                }
+                return;
+            }
+            if (frame.type==='native_closed') {
+                document.documentElement.classList.remove('pm-avc');
+                if (detail?.native) { detail=base=null; canvas.width=1; }
+                clearTimeout(pendingSnap); pendingSnap=null;
+                if (active()) hint('原生视频不可用，已切换兼容传输');
+                return;
+            }
+            if (frame.type==='desktop_state') handleState(frame);
+            else if (frame.type==='desktop_frame') return onFrame(frame);
+        }
+        document.addEventListener('visibilitychange',()=>{
+            if (document.hidden && requested) stop('页面转到后台，已停止共享。');
+        });
+        window.addEventListener('pagehide',()=>{ if (requested) stop(); });
+        window.addEventListener('blur',cancelGesture);
+        window.addEventListener('keydown',e=>{
+            if (e.key!=='Escape' || !active() || $('options').open) return;
+            if (crop) endCrop(); else if (full) fullscreen(false);
+        });
+        const oldTabs=document.getElementById('panel-tabs');
+        if (oldTabs) {
+            const panelState=()=>app.classList.toggle('dv-panel',!oldTabs.classList.contains('hidden'));
+            new MutationObserver(panelState).observe(oldTabs,{attributes:true,attributeFilter:['class']});
+            panelState();
+        }
+        if (typeof ResizeObserver!=='undefined') {
+            const watcher=new ResizeObserver(resize);
+            watcher.observe(root); watcher.observe(canvas);
+        }
+        window.addEventListener('resize',resize);
+        return {show,hide,connected,handle,isActive:active};
+    };
+})();
+</script>

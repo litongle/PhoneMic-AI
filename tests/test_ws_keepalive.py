@@ -9,8 +9,7 @@ tests/test_ws_keepalive.py — phonemic/server/api.py 应用层保活单元测�
   不再被误杀的**核心保证**；
 - `pong` 在白名单内（不回 error），未知类型仍回 error（防回归）。
 
-纯单测不碰网络：websocket 与 session 均为替身，`_manager` 置空使 `_send_frame`
-直接 `frame_encode`（不经会话加密包装），下行帧因而能被 `frame_decode` 读回。
+纯单测不碰网络。模拟活动连接及其会话，保留当前连接检查，用 frame_encode 编码测试回执。
 """
 import asyncio
 import threading
@@ -19,6 +18,7 @@ import pytest
 
 from phonemic.server import api
 from phonemic.tunnel.frame import decode as frame_decode
+from phonemic.tunnel.frame import encode as frame_encode
 
 
 def _run(coro):
@@ -97,6 +97,10 @@ class _FakeSession:
 
     def __init__(self, message):
         self._message = message
+        api._manager.session = self
+
+    def wrap(self, message):
+        return frame_encode(message)
 
     def unwrap(self, raw):
         return dict(self._message)
@@ -104,8 +108,23 @@ class _FakeSession:
 
 @pytest.fixture(autouse=True)
 def _isolate_module_state(monkeypatch):
-    """把 `_manager` 置空：_send_frame 走 frame_encode，不依赖连接注册表。"""
-    monkeypatch.setattr(api, "_manager", None)
+    """每个保活测试使用独立的连接注册表，接收消息时会话必须仍然有效。"""
+    class Registry:
+        screen = None
+        session = None
+
+        def session_for(self, websocket):
+            return self.session
+
+    monkeypatch.setattr(api, "_manager", Registry())
+
+
+def test_replaced_connection_cannot_send_controls():
+    old = _FakeSession({"type": "key", "keys": "enter"})
+    _FakeSession({"type": "ping"})
+    ws = _FakeWS()
+    assert _run(api._handle_client_message(ws, old, b"x")) is False
+    assert not ws.frames
 
 
 def _fast_thresholds(monkeypatch, idle=0.05, timeout=0.30, interval=0.02):

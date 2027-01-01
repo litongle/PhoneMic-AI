@@ -59,7 +59,10 @@
 # ---------------------------------------------------------------------------
 
 
+import asyncio
 import base64
+from concurrent.futures import ThreadPoolExecutor
+from functools import wraps
 import json
 import os
 import socket
@@ -92,6 +95,19 @@ from phonemic.tunnel.frame import decode as frame_decode
 from phonemic.tunnel.frame import encode as frame_encode
 
 _HOST = "127.0.0.1"
+
+
+def isolated_async(test):
+    """Playwright sync fixtures hold an event loop on the pytest worker thread.
+
+    Match the real application's separate asyncio thread. Propagate test
+    exceptions and wait for all async-generator cleanup on that thread.
+    """
+    @wraps(test)
+    def run(*args, **kwargs):
+        with ThreadPoolExecutor(max_workers=1) as worker:
+            return worker.submit(lambda: asyncio.run(test(*args, **kwargs))).result()
+    return run
 
 
 def _worker_port_offset() -> int:

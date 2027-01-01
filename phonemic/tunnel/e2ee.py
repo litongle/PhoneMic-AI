@@ -123,6 +123,13 @@ class SecureSession:
         return self._authenticated
 
     @property
+    def desktop_binding(self) -> bytes:
+        """Public connection context for desktop-device signatures, never a shared secret."""
+        if not self._authenticated or self._challenge_nonce is None:
+            return b""
+        return self._channel.key_exchange.public_key_bytes + self._challenge_nonce
+
+    @property
     def auth_timed_out(self) -> bool:
         return not self._authenticated and (time.monotonic() - self._connected_at) > AUTH_TIMEOUT
 

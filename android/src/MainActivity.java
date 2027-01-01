@@ -7,6 +7,7 @@ import android.content.ClipData;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
@@ -18,8 +19,11 @@ import android.provider.MediaStore;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.view.Gravity;
+import android.view.TextureView;
+import android.widget.FrameLayout;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.webkit.ValueCallback;
@@ -45,10 +49,12 @@ public final class MainActivity extends Activity {
     private LinearLayout root;
     private EditText address;
     private WebView web;
+    private FrameLayout browserFrame;
     private LocalClient client;
     private ValueCallback<Uri[]> chooser;
     private Uri cameraOutput;
     private Share shared;
+    private View deviceHeader;
     private View shareBar;
     private Button addToDraft;
 
@@ -171,7 +177,11 @@ public final class MainActivity extends Activity {
         address.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI
             | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         address.setImeOptions(EditorInfo.IME_ACTION_GO | EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
-        address.setOnEditorActionListener((v, id, event) -> { confirm(v.getText().toString()); return true; });
+        address.setOnEditorActionListener((v, id, event) -> {
+            if (event==null || (event.getAction()==android.view.KeyEvent.ACTION_DOWN && event.getRepeatCount()==0))
+                confirm(v.getText().toString());
+            return true;
+        });
         address.setPadding(dp(14), dp(15), dp(14), dp(15));
         GradientDrawable field = box(0xffffffff, 12);
         field.setStroke(dp(1), 0xffd9dce5);
@@ -209,6 +219,7 @@ public final class MainActivity extends Activity {
         target.setEllipsize(TextUtils.TruncateAt.END);
         header.addView(target, new LinearLayout.LayoutParams(0, -2, 1));
         header.addView(action("切换电脑", false, v -> deviceMenu()));
+        deviceHeader = header;
         root.addView(header);
         LinearLayout bar = row();
         bar.setPadding(dp(8), 0, dp(8), dp(4));
@@ -234,6 +245,8 @@ public final class MainActivity extends Activity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
         settings.setGeolocationEnabled(false);
+        // The bundled viewer receives muted video. No web camera or microphone grants.
+        settings.setMediaPlaybackRequiresUserGesture(false);
         client = new LocalClient(pc, this);
         web.setWebViewClient(client);
         web.setWebChromeClient(new WebChromeClient() {
@@ -252,8 +265,60 @@ public final class MainActivity extends Activity {
                 return true;
             }
         });
-        root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
+        browserFrame=new FrameLayout(this);
+        if (pc.allowsNative()) {
+            TextureView video=new TextureView(this);
+            video.setAlpha(0f);
+            video.setOpaque(false);
+            browserFrame.addView(video, new FrameLayout.LayoutParams(-1,-1));
+            web.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+            client.bridge=new DesktopBridge(web,video,pc);
+        }
+        browserFrame.addView(web,new FrameLayout.LayoutParams(-1,-1));
+        root.addView(browserFrame, new LinearLayout.LayoutParams(-1, 0, 1));
+        updateFullscreen();
         web.loadUrl(pc.url);
+    }
+
+    private boolean landscapePage() {
+        return web != null && getResources().getConfiguration().orientation
+            == Configuration.ORIENTATION_LANDSCAPE;
+    }
+    private void updateFullscreen() {
+        boolean landscape = landscapePage();
+        // Show the destination when a share from another app is waiting for confirmation.
+        if (deviceHeader != null) {
+            deviceHeader.setVisibility(landscape && shared == null ? View.GONE : View.VISIBLE);
+        }
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController controls = getWindow().getInsetsController();
+            if (controls == null) return;
+            if (landscape) {
+                controls.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                controls.hide(WindowInsets.Type.systemBars());
+            } else {
+                controls.show(WindowInsets.Type.systemBars());
+            }
+        } else {
+            View decor = getWindow().getDecorView();
+            int mask = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION;
+            int current = decor.getSystemUiVisibility();
+            decor.setSystemUiVisibility(landscape ? current | mask : current & ~mask);
+        }
+        root.requestApplyInsets();
+    }
+    @Override public void onConfigurationChanged(Configuration config) {
+        super.onConfigurationChanged(config);
+        updateFullscreen();
+    }
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused && web != null) updateFullscreen();
+    }
+    @Override public void onBackPressed() {
+        if (landscapePage()) deviceMenu();
+        else super.onBackPressed();
     }
 
     private void deviceMenu() {
@@ -266,6 +331,8 @@ public final class MainActivity extends Activity {
                         if (which == 0) connect(pc);
                         else if (which == 1) pairing();
                         else {
+                            try { DeviceKey.forget(pc); }
+                            catch (Exception e) { message("请在电脑端撤销此手机的共享授权"); }
                             preferences.edit().remove("pc").apply();
                             // Keep local shortcuts and any other computer's pairing data.
                             web.evaluateJavascript("localStorage.removeItem('phonemic.pc_public_key')",
@@ -276,6 +343,7 @@ public final class MainActivity extends Activity {
     }
     private void refreshShare() {
         if (shareBar == null) return;
+        updateFullscreen();
         shareBar.setVisibility(shared == null ? View.GONE : View.VISIBLE);
         if (shared != null) addToDraft.setText(shared.label());
         addToDraft.setEnabled(true);
@@ -377,12 +445,19 @@ public final class MainActivity extends Activity {
     }
     private void closePage() {
         if (web == null) return;
+        stopDesktop();
         finishChooser(null);
         client.incoming = null;
+        if (client.bridge!=null) client.bridge.close();
+        client.bridge=null;
         client = null;
-        root.removeView(web);
+        browserFrame.removeView(web);
+        root.removeView(browserFrame);
+        browserFrame=null;
         web.destroy();
         web = null;
+        deviceHeader = null;
+        if (!isFinishing() && !isDestroyed()) updateFullscreen();
         shareBar = null;
         clearPhotos();
     }
@@ -390,7 +465,23 @@ public final class MainActivity extends Activity {
         File[] photos = getCacheDir().listFiles((dir, name) -> name.matches("[a-f0-9-]{36}[.]jpg"));
         if (photos != null) for (File photo : photos) photo.delete();
     }
-    @Override protected void onPause() { if (web != null) web.onPause(); super.onPause(); }
-    @Override protected void onResume() { super.onResume(); if (web != null) web.onResume(); }
+    private void stopDesktop() {
+        if (web != null) web.evaluateJavascript("window.phoneMicStopDesktop?.()", null);
+    }
+    @Override protected void onPause() {
+        if (web != null) {
+            if (client.bridge!=null) client.bridge.pause();
+            stopDesktop();
+            web.onPause();
+        }
+        super.onPause();
+    }
+    @Override protected void onResume() {
+        super.onResume();
+        if (web!=null) {
+            if (client.bridge!=null) client.bridge.resume();
+            web.onResume();
+        }
+    }
     @Override protected void onDestroy() { closePage(); super.onDestroy(); }
 }

@@ -25,7 +25,7 @@ from starlette.middleware import Middleware
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.requests import ClientDisconnect, Request
 from starlette.datastructures import MutableHeaders
-from starlette.responses import FileResponse, HTMLResponse, JSONResponse, Response
+from starlette.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
 import uvicorn
@@ -36,6 +36,8 @@ from phonemic.bridge_interface import EventBridge
 from phonemic.gui.file import FileReceiver
 from phonemic.gui.photo import PhotoReceiver
 from phonemic.server.composer import ComposerInbox
+from phonemic.server.desktop import DesktopLink, check_lan
+from phonemic.server.native_video import VIDEO_PATH
 from phonemic.server.transfer import TransferQueue
 from phonemic.tunnel.e2ee import AUTH_TIMEOUT, APPROVAL_TIMEOUT, SecureChannel
 from phonemic.tunnel.crypto.errors import CryptoError
@@ -69,6 +71,7 @@ class ConnectionManager:
         self.active_websocket = None
         self.active_session = None
         self.composer = None
+        self.screen = None
         self.bridge = bridge
 
         # 配置热重载支持
@@ -107,6 +110,7 @@ class ConnectionManager:
             session: 该连接对应的 SecureSession，用于后续消息加解密
         """
         if self.active_websocket is not None:
+            self.end_screen()
             old_ws = self.active_websocket
             self.active_websocket = None
             self.active_session = None
@@ -146,12 +150,18 @@ class ConnectionManager:
             return self.active_session
         return None
 
+    def end_screen(self) -> None:
+        if self.screen is not None:
+            self.screen.close()
+            self.screen = None
+
     def disconnect(self, websocket) -> None:
         """
         清理连接状态，并通知主进程断开事件。
         仅当断开的连接是当前活动连接时才发送事件，以防止重复。
         """
         if self.active_websocket is websocket:
+            self.end_screen()
             self.active_websocket = None
             self.active_session = None
             self.composer = None
@@ -222,6 +232,8 @@ def set_secure_channel(sc: SecureChannel) -> None:
     """设置安全通道引用。"""
     global _secure_channel
     _secure_channel = sc
+    if _manager and _manager.screen and _event_loop and not _event_loop.is_closed():
+        _event_loop.call_soon_threadsafe(_manager.end_screen)
 
 
 # ---------- TOFU 审批机制 ----------
@@ -958,6 +970,40 @@ async def _handle_composer(websocket, session, inner):
     owner.bridge.emit("compose", (command, active, reply))
 
 
+async def _handle_desktop(websocket, session, message):
+    """Bind permission to the original authenticated socket and channel, never to its IP alone."""
+    owner, channel = _manager, _secure_channel
+
+    def active():
+        return (_manager is owner and owner.session_for(websocket) is session
+                and session.is_authenticated and session._channel is channel
+                and _secure_channel is channel)
+
+    if owner is None or channel is None or not active():
+        return
+    if owner.screen is None:
+        cached = [0., False]
+
+        def allowed():
+            if not active() or sys.platform != "win32" or channel.mode != "lan":
+                return False
+            now = time.monotonic()
+            if now >= cached[0]:
+                cached[:] = [now + 1, check_lan(websocket,channel.mode)]
+            return cached[1]
+
+        async def send(frame):
+            if active() and (frame.get("state") in ("unavailable","error","stopped") or allowed()):
+                await _send_frame(websocket, frame)
+
+        scope = websocket.scope
+        peer = (scope.get("client") or ("",))[0]
+        host = (scope.get("server") or ("",))[0]
+        owner.screen = DesktopLink(peer,host,active,allowed,send,owner.bridge.emit,
+                                   binding=session.desktop_binding)
+    await owner.screen.handle(message)
+
+
 async def _handle_client_message(websocket, session, raw: bytes) -> bool:
     """
     S1：处理认证后的单条 binary 消息。
@@ -985,7 +1031,17 @@ async def _handle_client_message(websocket, session, raw: bytes) -> bool:
 
     msg_type = inner.get("type")
     text = inner.get("text", "")
-    if msg_type == "compose":
+    if _manager.session_for(websocket) is not session:
+        return False
+    if msg_type == "desktop":
+        await _handle_desktop(websocket, session, inner)
+    elif _manager.screen and _manager.screen.pending and msg_type not in ("ping", "pong", "hello"):
+        # Do not let remote key or mouse commands answer the local consent dialog.
+        if msg_type == "compose" and isinstance(inner.get("id"),str):
+            await _send_frame(websocket, dict(type="compose_result",id=inner["id"][:64],
+                              ok=False,message="请先完成电脑端共享确认"))
+        return True
+    elif msg_type == "compose":
         await _handle_composer(websocket, session, inner)
     elif msg_type in ("preview", "send"):
         _manager.bridge.emit(msg_type, text)
@@ -997,6 +1053,8 @@ async def _handle_client_message(websocket, session, raw: bytes) -> bool:
     elif msg_type == "mouse":
         # 整帧交给 PC 端，a 决定动作（wire-protocol.md §7）
         _manager.bridge.emit("mouse", inner)
+        if _manager.screen:
+            _manager.screen.cursor_motion()
         logger.debug(f"Received mouse: a={inner.get('a')}")
     elif msg_type in ("file", "photo"):
         # 分块传输（wire-protocol.md §9 / §9.1）：只入队，落盘与 ack 都交给
@@ -1183,7 +1241,9 @@ def _serve_mobile() -> Response:
                 composer = ui.read()
             with open(get_res_path("composer-transport.js"), encoding="utf-8") as script:
                 composer += "<script>" + script.read() + "</script>"
-            html = html.replace("<!-- PHONEMIC_COMPOSER -->", composer)
+            rtc = Path(get_res_path("desktop-rtc.js")).read_text(encoding="utf-8")
+            viewer = Path(get_res_path("desktop.html")).read_text(encoding="utf-8")
+            html = html.replace("<!-- PHONEMIC_COMPOSER -->", "<script>" + rtc + "</script>" + viewer + composer)
         debug = is_debug_mode()
         dev = "true" if debug else "false"
         # 非 defer：日志模块要赶在紧随其后的空壳脚本块之前接管 window.PhoneLog，
@@ -1537,6 +1597,24 @@ app = Starlette(
 )
 
 
+async def desktop_video(request: Request) -> Response:
+    """Redeem a one-use video ticket from an already approved local session."""
+    owner = _manager
+    link = owner.screen if owner else None
+    pipe = link.native if link else None
+    channel = _secure_channel
+    if (request.method != "GET" or pipe is None or channel is None or not link.sharing
+            or not check_lan(request,channel.mode) or not link.allowed()):
+        return Response(status_code=404)
+    header = request.headers.get("authorization", "")
+    if not header.startswith("Bearer ") or not pipe.claim(
+            request.scope["server"][0],request.scope["client"][0],header[7:]):
+        return Response(status_code=404)
+    return StreamingResponse(pipe.records(),media_type="application/octet-stream",
+                             headers={"Cache-Control":"private, no-store","Content-Encoding":"identity",
+                                      "X-Content-Type-Options":"nosniff"})
+
+
 async def root(request: Request) -> Response:
     """根路径入口。"""
     return await _dispatch_http(request, "/")
@@ -1551,6 +1629,7 @@ async def http_catchall(request: Request) -> Response:
 # 允许 POST：手机端日志回传走同一套路由（加密模式下路径带 secret 前缀，
 # 无法单独注册一条固定路径，只能在分发处按方法分流）
 app.add_route("/", root, methods=["GET", "HEAD", "POST"])
+app.add_route(VIDEO_PATH, desktop_video, methods=["GET"])
 app.add_route("/{full_path:path}", http_catchall, methods=["GET", "HEAD", "POST"])
 
 
@@ -1690,6 +1769,7 @@ def start_server(host: str, port: int, bridge: EventBridge) -> None:
             logger.info(f"PHONEMIC_LOG={log_level}：应用日志已切到 DEBUG")
         config = uvicorn.Config(
             app,
+            proxy_headers=False,
             host=host,
             port=port,
             log_config=log_config,
@@ -1733,6 +1813,8 @@ def start_server(host: str, port: int, bridge: EventBridge) -> None:
 def stop_server() -> None:
     """停止后台服务。"""
     global _event_loop, _server, _server_thread, _transfer_queue
+    if _manager and _manager.screen and _event_loop and not _event_loop.is_closed():
+        _event_loop.call_soon_threadsafe(_manager.end_screen)
     if _server is not None:
         _server.should_exit = True
     if _transfer_queue is not None:

@@ -1,14 +1,15 @@
 /* Paired PhoneMic WebSocket only. Images share the same ordered stream as text. */
-window.attachComposer = function (client, statusEvent, closeEvent) {
+window.attachComposer = function (client, statusEvent, closeEvent, legacyUI) {
     'use strict';
     const oldUI = document.getElementById('app');
-    let view, pending, timer, generation = 0, classic = false;
+    let view, viewer, video, pending, timer, generation = 0, classic = false, drawer = false;
     const back = document.createElement('button');
     back.id = 'return-to-composer';
     back.textContent = '返回 AI 输入';
     back.style.cssText = 'margin:8px auto;padding:10px 22px;min-height:42px;color:white;background:#2153dc;border:0;border-radius:24px;font:500 15px system-ui;flex:none';
     back.hidden = true;
     const bar = document.createElement('div');
+    bar.id = 'pm-toolbox-header';
     bar.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap';
     bar.append(back);
     oldUI.insertBefore(bar, document.getElementById('chat-list'));
@@ -38,13 +39,105 @@ window.attachComposer = function (client, statusEvent, closeEvent) {
         apk.textContent = '重新下载 APK';
     });
 
+    function openDrawer(focus = true) {
+        if (!classic || !viewer || !viewer.isActive() ||
+            document.body.classList.contains('file-transferring')) return false;
+        if (document.getElementById('input-box').value) {
+            back.textContent = '请先处理工具箱中的草稿';
+            return false;
+        }
+        legacyUI?.hideAccessoryPanel();
+        drawer = true;
+        view.show(true);
+        refresh();
+        if (focus) document.getElementById('pm-text').focus();
+        return true;
+    }
+    function mountViewer() {
+        if (!window.mountDesktop || viewer) return;
+        const native=window.phoneMicNative;
+        let requesting=false, serial=0;
+        function stopMedia() {
+            serial++;
+            requesting=false;
+            native?.close();
+            video?.close();
+        }
+        function command(frame) {
+            if (!client.getConnected()) return false;
+            if (frame.action === 'start') {
+                requesting=true;
+                serial++;
+                frame.rtc = !!video?.supported;
+                frame.device=!!native?.available;
+                frame.native=frame.device && frame.native!==false;
+            }
+            if (frame.action === 'stop') stopMedia();
+            return client.sendFrame({...frame,type:'desktop'});
+        }
+        client.on('desktop_identity', async data=>{
+            if (!requesting || !native?.available || document.hidden) return;
+            const ticket=serial;
+            const proof=await native.sign(client.secure.desktopBinding(),data.challenge);
+            if (requesting && serial===ticket && !document.hidden) command({action:'identity',...proof});
+        });
+        client.on('desktop_native', data=>{
+            if (data.action==='close') {
+                native?.close();
+                viewer.handle({type:'native_closed'});
+                return;
+            }
+            if (!viewer.isActive() || !native?.available || document.hidden || !requesting) return;
+            video?.close();
+            native.start(data,frame=>{
+                if (viewer.isActive() && !document.hidden) return viewer.handle(frame);
+            },id=>command({action:'native',op:'failed',id}));
+        });
+        client.on(closeEvent,stopMedia);
+        viewer = window.mountDesktop({
+            send:command, home:composer,
+            input:()=>openDrawer(),
+            attach:async file => {
+                if (!view || !window.phoneMicShareReady() || !openDrawer(false)) return false;
+                return await view.importShare('',[file]);
+            },
+            full:value=> {
+                if (value) legacyUI?.hideAccessoryPanel();
+                document.body.classList.toggle('pm-immersive',value);
+            },
+            tools:()=> {
+                if (!window._accessoryPanel?.isVisible) legacyUI?.showAccessoryPanel();
+                window._activatePanel?.('touchpad');
+            }
+        });
+        video = window.phoneMicVideo?.(command,()=>viewer.isActive() && client.getConnected());
+        client.on('desktop_state', frame=>{
+            if (!['active','pending'].includes(frame.state) && frame.state!=='idle') stopMedia();
+            if (frame.state!=='active') video?.close();
+            viewer.handle(frame);
+        });
+        client.on('desktop_rtc', frame=>video?.negotiate(frame));
+        client.on('desktop_cursor', frame=>viewer.handle(frame));
+        client.on('desktop_frame', frame=>{
+            if (video) video.frame(frame, data=>viewer.handle(data));
+            else viewer.handle(frame);
+        });
+        window.phoneMicStopDesktop = () => {
+            if (!classic) return;
+            video?.close();
+            viewer.hide();
+            viewer.show();
+        };
+    }
     function composer() {
         if (document.body.classList.contains('file-transferring')) return false;
         if (classic && document.getElementById('input-box').value) {
             back.textContent = '请先处理工具箱中的草稿';
             return false;
         }
-        classic = false;
+        if (classic) viewer?.hide();
+        drawer = classic = false;
+        video?.close();
         oldUI.style.display = 'none';
         back.hidden = true;
         view.show();
@@ -53,18 +146,25 @@ window.attachComposer = function (client, statusEvent, closeEvent) {
     }
     back.onclick = composer;
     function legacy() {
+        if (drawer) {
+            drawer = false;
+            window._adjustViewport?.();
+            return;
+        }
         classic = true;
         back.textContent = '返回 AI 输入';
         oldUI.style.display = '';
         back.hidden = false;
         apk.hidden = /; wv\)/.test(navigator.userAgent);
+        viewer?.show();
         window._adjustViewport?.();
+        refresh();
     }
     function send(action, data) {
         return client.sendFrame({type:'compose', action, ...data});
     }
     function refresh() {
-        if (view && !classic && client.getConnected() && !document.hidden) {
+        if (view && (!classic || drawer || viewer?.isActive()) && client.getConnected() && !document.hidden) {
             send('status', {});
         }
     }
@@ -78,6 +178,8 @@ window.attachComposer = function (client, statusEvent, closeEvent) {
     }
     function disconnected() {
         generation++;
+        video?.close();
+        viewer?.connected(false);
         apk.disabled = false;
         apk.textContent = '下载安卓 App';
         release();
@@ -134,9 +236,11 @@ window.attachComposer = function (client, statusEvent, closeEvent) {
         }
         if (!view) {
             view = window.mountComposer({post,legacy,composer});
+            mountViewer();
             document.title = 'PhoneMic · AI 输入';
             composer();
         } else send('status',{});
+        viewer?.connected(true);
     });
     client.on('compose_target', info => view?.status({...info,connected:true}));
     client.on('compose_result', finish);

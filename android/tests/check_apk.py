@@ -4,6 +4,8 @@ This intentionally covers the APK assets, the pairing protocol and composer.
 Android's native Activity, camera and URI permission prompts require a real device.
 """
 import sys
+import time
+from unittest.mock import patch
 from pathlib import Path
 from urllib.parse import urlparse
 from zipfile import ZipFile
@@ -17,6 +19,7 @@ from conftest import get_test_port, shutdown_server, wait_for_server_ready
 from phonemic.server import api
 from phonemic.tunnel.e2ee import SecureChannel
 from test_composer_wire import Desktop
+from test_desktop_wire import FakeScreen
 
 
 def import_status(page):
@@ -110,11 +113,56 @@ def check(browser, mode):
         expect(page.locator("#pm-records button")).to_have_count(2)
         page.locator("#pm-records button").last.click()
         expect(page.locator("#pm-text")).to_have_value("图文草稿")
+        # Use a synthetic source only. Never expose the local machine to a test phone.
+        from phonemic.gui import desktop_source
+        source=FakeScreen()
+        received=[]
+        original=desktop.emit
+        def events(name,payload=None):
+            if name=="desktop_request":
+                received.append(payload)
+            original(name,payload)
+        with patch.object(api,"check_lan",return_value=True), \
+             patch.object(desktop_source,"DesktopSource",return_value=source), \
+             patch.object(desktop,"emit",events):
+            page.locator("#pm-legacy").click()
+            page.locator("#dv-start").click()
+            for _ in range(150):
+                if received:
+                    break
+                time.sleep(.01)
+            assert received and not source.calls
+            received[0]["decide"](True)
+            expect(page.locator("#pm-desktop")).to_have_attribute("data-active","yes")
+            expect(page.locator("#dv-canvas")).to_be_visible()
+            for _ in range(100):
+                if page.evaluate("""() => {
+                    const c=document.getElementById('dv-canvas');
+                    return c.width>2 && c.getContext('2d').getImageData(c.width>>1,c.height>>1,1,1).data[2]>135;
+                }"""):
+                    break
+                page.wait_for_timeout(30)
+            else:
+                raise AssertionError("missing desktop frame")
+            page.locator("#dv-full").click()
+            page.locator("#dv-input").click()
+            expect(page.locator("#pm-text")).to_have_value("图文草稿")
+            expect(page.locator("#pm-text")).to_be_visible()
+            page.locator("#pm-legacy").click()
+            page.evaluate("phoneMicStopDesktop()")
+            for _ in range(150):
+                if source.closed:
+                    break
+                time.sleep(.01)
+            assert source.closed
         assert not errors, errors
-        print(f"APK bundled UI: {mode} pairing and share-to-draft passed")
+        print(f"APK bundled UI: {mode} pairing, sharing, synthetic desktop, fullscreen and AI drawer passed")
     finally:
+        # Finish the WebSocket handshake before tearing down the browser's
+        # network stack. A forced close can race Uvicorn shutdown on Windows.
+        if api.request_client_rescan():
+            desktop.disconnected.wait(2)
         page.close()
-        desktop.disconnected.wait(2)
         shutdown_server()
         api.set_secure_channel(None)
 

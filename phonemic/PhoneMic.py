@@ -29,6 +29,7 @@ from phonemic.gui.keyboard import (
 )
 from phonemic.gui.clipboard import copy_image
 from phonemic.gui.composer import DesktopComposer
+from phonemic.gui.share_prompt import SharePrompt
 from phonemic.gui.mouse import perform_mouse, set_stats_hook
 from phonemic.gui.mouse_debug import MouseDebugWindow
 from phonemic.gui.tray import SystemTray
@@ -334,6 +335,8 @@ def main():
     command_interceptor = CommandInterceptor()
     text_corrector = TextCorrector()
     composer = DesktopComposer(hud, text_corrector)
+    screen_prompt = SharePrompt(dashboard)
+    screen_prompt.bind_menu(dashboard.trusted_phone_menu)
 
     # 上屏方式变更时，若切到「模拟键盘（实时）」，先结束可能残留的上一轮 direct 会话。
     # direct_input 是模块级单例：停在 ABANDONED 会粘住下一轮——新的一轮 update()
@@ -347,7 +350,20 @@ def main():
     sm.connect_changed("text_input_mode", _on_input_mode_setting_changed)
 
     def on_backend_event(event_type: str, payload: Any):
-        if event_type == "compose":
+        if event_type == "desktop_request":
+            if payload["active"]():
+                if composer.busy:
+                    payload["decide"](False)
+                    return
+                composer.reset()
+                direct_input.reset()
+                screen_prompt.request(payload["peer"], payload["decide"], payload["stop"],
+                                      device=payload.get("device"), active=payload["active"])
+        elif event_type == "desktop_reset":
+            screen_prompt.reset()
+        elif screen_prompt.pending and event_type in ("key","mouse","preview","send","compose"):
+            return
+        elif event_type == "compose":
             composer.handle(payload)
         elif event_type == "preview":
             # 直接输入模式下文字已打进目标输入框，此时不该同时弹悬浮窗预览
@@ -385,6 +401,7 @@ def main():
             else:
                 tray.notify_photo_failed(name)
         elif event_type == "connect":
+            screen_prompt.reset()
             composer.reset()
             # payload 为本次握手协商出的算法名
             algo = payload if isinstance(payload, str) else None
@@ -400,6 +417,7 @@ def main():
             if isinstance(payload, dict):
                 dashboard.show_approval_snapshot(payload.get("items") or [])
         elif event_type == "disconnect":
+            screen_prompt.reset()
             composer.reset()
             # 一轮会话到此为止：清掉可能停在 ABANDONED 的 direct 会话，
             # 否则下一轮会静默退化成「预览 + 悬浮窗」（原因见上屏方式变更处）。
@@ -432,6 +450,7 @@ def main():
             # 同一状态只在翻转时上报一次，避免 60s 一轮刷屏。
             dashboard.set_tunnel_reachability(bool(payload))
         elif event_type == "tunnel_mode_changed":
+            screen_prompt.reset()
             mode = TunnelMode(payload)
             dashboard._mode = mode
             set_mode(mode)
@@ -459,6 +478,7 @@ def main():
     # 8. 退出清理
     def on_quit():
         logger.info("Shutting down...")
+        screen_prompt.reset()
         if desktop:
             desktop.disconnect()
         tunnel_mgr.stop()

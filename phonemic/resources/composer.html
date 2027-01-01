@@ -19,6 +19,14 @@
         --pm-soft: #26385d; --pm-ok: #58d6a5; --pm-warn: #462b20; --pm-alert: #ffc498;
     }
 }
+#pm-composer.pm-drawer {
+    inset: auto 0 0; z-index: 100; border-radius: 20px 20px 0 0;
+    box-shadow: 0 -5px 30px #0e1a3640; border-top: 1px solid var(--pm-line);
+}
+#pm-composer.pm-drawer #pm-legacy { color:var(--pm-accent) }
+#pm-composer.pm-drawer .pm-scroll { gap: 6px }
+#pm-composer.pm-drawer .pm-top { min-height:58px }
+#pm-composer.pm-drawer .pm-logo { width:30px;height:30px }
 #pm-composer, #pm-composer * { box-sizing: border-box }
 #pm-composer[hidden], #pm-composer [hidden] { display: none !important }
 #pm-composer button {
@@ -283,6 +291,7 @@
 <script>
 (() => {
     const paths = {
+        down: "M5 9l7 7 7-7",
         history: "M3 10a9 9 0 1 1 1 7 M3 5v5h5 M12 7v5l3 2",
         tools: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
         eye: "M2 12Q12 -4 22 12Q12 28 2 12Z M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0",
@@ -442,7 +451,9 @@
 
         function resize() {
             const viewport = window.visualViewport;
-            root.style.height = (viewport ? viewport.height : innerHeight) + 'px';
+            const height = viewport ? viewport.height : innerHeight;
+            root.style.height = (root.classList.contains('pm-drawer') ?
+                Math.min(height, Math.max(345, Math.round(height*.64))) : height) + 'px';
             root.classList.toggle('pm-short',root.clientHeight < 700);
             draft.style.height = 'auto';
             draft.style.height = draft.scrollHeight + 'px';
@@ -748,7 +759,13 @@
             if (bound) updatePreview();
             note(live ? '文字直接写入电脑。同一窗口内换光标可能无法识别，请勿移动光标' : '在电脑预览，点「填入电脑」写入内容');
         }
-        function show() { root.hidden = false; resize(); paint(); }
+        function show(drawer=false) {
+            root.classList.toggle('pm-drawer',drawer);
+            $('legacy').replaceChildren(icon(drawer?'down':'tools'),drawer?'收起':'工具箱');
+            root.hidden = false;
+            resize();
+            paint();
+        }
         function hide() {
             if (busy()) return;
             if (bound) { stopPreview(); bound = ''; live = false; }

@@ -1,4 +1,5 @@
 from typing import Callable, Optional
+import sys
 import time
 
 import qrcode
@@ -627,6 +628,8 @@ class Dashboard(QMainWindow):
         dictionary_action = QAction(self.i18n.tr("dashboard.menu_dictionary"), self)
         dictionary_action.triggered.connect(self._open_dictionary_dialog)
         program_menu.addAction(dictionary_action)
+        self.trusted_phone_menu = program_menu.addMenu("已记住的手机")
+        self.trusted_phone_menu.menuAction().setVisible(sys.platform == "win32")
 
         if is_debug_mode():
             # 鼠标曲线调试（临时工具，验证帧率与位移是否抖动）

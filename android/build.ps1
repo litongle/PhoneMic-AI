@@ -37,6 +37,10 @@ try {
     Assert-ToolResult
     & $java -classpath build app.phonemic.companion.EndpointTest
     Assert-ToolResult
+    & $compiler -encoding UTF-8 --release 8 -Xlint:-options -d build src/VideoWire.java tests/VideoWireTest.java
+    Assert-ToolResult
+    & $java -classpath build app.phonemic.companion.VideoWireTest
+    Assert-ToolResult
     $zxing = "build/core-3.5.3.jar"
     if (!(Test-Path -LiteralPath $zxing)) {
         Invoke-WebRequest 'https://repo.maven.apache.org/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar' -OutFile $zxing
@@ -54,6 +58,8 @@ try {
     $resources = '../phonemic/resources'
     $utf8 = [Text.UTF8Encoding]::new($false)
     $web = Get-Content -Raw -Encoding UTF8 "$resources/mobile.html"
+    $rtc = Get-Content -Raw -Encoding UTF8 "$resources/desktop-rtc.js"
+    $viewer = Get-Content -Raw -Encoding UTF8 "$resources/desktop.html"
     $composer = Get-Content -Raw -Encoding UTF8 "$resources/composer.html"
     $transport = Get-Content -Raw -Encoding UTF8 "$resources/composer-transport.js"
     $placeholder = '<!-- PHONEMIC_COMPOSER -->'
@@ -61,7 +67,11 @@ try {
         throw 'Missing composer integration. Check the desktop and Android source revisions.'
     }
     $share = Get-Content -Raw -Encoding UTF8 import.js
-    $web = $web.Replace($placeholder, "$composer<script>$transport</script><script>$share</script>")
+    $native = Get-Content -Raw -Encoding UTF8 native.js
+    if (!$rtc -or !$viewer.Contains('mountDesktop')) {
+        throw 'Missing LAN desktop viewer. Check the desktop and Android source revisions.'
+    }
+    $web = $web.Replace($placeholder, "<script>$rtc</script><script>$native</script>$viewer$composer<script>$transport</script><script>$share</script>")
     $web = $web.Replace('<!--PHONEMIC_DEV_MODE-->', '<script>window.__PHONEMIC_DEV__=false;</script>')
     $locale = Get-Content -Raw -Encoding UTF8 "$resources/locales/zh_CN.json" | ConvertFrom-Json
     $json = $locale.mobile | ConvertTo-Json -Compress -Depth 16

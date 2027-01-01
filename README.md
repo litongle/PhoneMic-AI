@@ -4,7 +4,7 @@
 
 [使用指南](AI-Guide.md) · [Android 构建说明](android/README.md) · [工具箱说明](USER_GUIDE.md) · [反馈问题](https://github.com/litongle/PhoneMic-AI/issues)
 
-## 下载安装
+## 下载安装 · [2.1 正式版](https://github.com/litongle/PhoneMic-AI/releases/tag/v2.1)
 
 | 平台 | 下载 | 使用方法 |
 | --- | --- | --- |
@@ -14,6 +14,18 @@
 只想先试用时，下载 Windows 版即可。电脑端已内置手机网页与安卓安装包，手机浏览器配对后可从「工具箱」下载 APK。
 
 [查看最新版本和更新说明](https://github.com/litongle/PhoneMic-AI/releases/latest) · [下载 SHA-256 校验文件](https://github.com/litongle/PhoneMic-AI/releases/latest/download/SHA256SUMS.txt)
+
+**从旧版升级**　先保存手机草稿，在电脑端选择「程序 → 退出」，将新版解压到独立文件夹再启动。安卓端可用同签名的 APK 覆盖安装。请同时更新两端，以便使用设备记忆和原生视频。
+
+## 2.1 局域网桌面
+
+手机打开「工具箱 → 桌面 → 开始共享」。你可以切换应用窗口、横屏全屏查看代码、双指缩放、点按或拖动操作电脑，也可以在手机上框选画面，直接加入 AI 草稿。
+
+- **记住手机**　首次在电脑上核对设备码，选择「允许并记住这台手机」。手机切到后台会停止共享，回来后点「开始共享」即可重新验证设备。可在电脑「程序 → 已记住的手机」撤销授权。普通输入配对仍然独立。
+- **原生视频**　安卓客户端通过 MediaCodec 播放独立加密的 H.264 视频流。Windows 优先尝试 NVENC 和 Quick Sync，必要时使用软件编码。自动和高清模式在画面稳定后补发无损图片，方便阅读小字。
+- **兼容模式**　浏览器或原生视频不可用时，可通过加密连接接收连续图像，完整画面的流畅模式还会尝试 WebRTC 直连。浏览器共享需要逐次确认。
+
+桌面画面仅限同一局域网。电脑端会显示停止按钮。被遮挡的窗口区域会隐藏，最小化窗口需要先恢复。外网仅保留输入与原有工具功能。
 
 ## 怎么用
 
@@ -74,6 +86,6 @@ powershell -NoProfile -File tools/build-portable.ps1
 
 本项目基于 [franj/PhoneMic](https://github.com/franj/PhoneMic/tree/c0feab19c339611eb7d989c6de6f3ac090df0500)，保留上游提交历史。本版新增 Windows 图文输入、手机编辑页、安卓伴侣及相关测试。新版图文功能需要本仓库的电脑端与手机端配合使用。
 
-沿用 [Apache License 2.0](LICENSE)。第三方组件见 [NOTICE.txt](NOTICE.txt)、[NOTICE_en.txt](NOTICE_en.txt) 和 [安卓组件声明](android/NOTICE.android.txt)。PySide6 和 Qt 相关条款见 [LICENSE.LGPL.txt](LICENSE.LGPL.txt)。
+沿用 [Apache License 2.0](LICENSE)。第三方组件见 [NOTICE.txt](NOTICE.txt)、[NOTICE_en.txt](NOTICE_en.txt)、[桌面视频组件声明](NOTICE-Desktop.txt) 和 [安卓组件声明](android/NOTICE.android.txt)。PySide6 和 Qt 相关条款见 [LICENSE.LGPL.txt](LICENSE.LGPL.txt)。
 
 © 2026 PhoneMic 开发者。感谢上游作者和贡献者。
