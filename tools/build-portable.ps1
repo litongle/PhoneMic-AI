@@ -3,7 +3,7 @@
 #   uv pip install --python .venv\Scripts\python.exe pyinstaller==6.22.3
 #   powershell -NoProfile -File tools\build-portable.ps1
 # To stage a new version while the old one is running:
-#   powershell -NoProfile -File tools\build-portable.ps1 -DestinationName PhoneMic-Windows-2.1
+#   powershell -NoProfile -File tools\build-portable.ps1 -DestinationName PhoneMic-Windows-2.2
 # The entire output folder travels together.
 [CmdletBinding()]
 param(
@@ -193,6 +193,8 @@ else:
         Copy-Item -LiteralPath (Join-Path $root $file) -Destination $out -Force
     }
     Copy-Item -LiteralPath (Join-Path $root 'AI-Guide.md') -Destination $out -Force
+    $images = New-Item -ItemType Directory -Path (Join-Path $out 'docs\images') -Force
+    Copy-Item -LiteralPath (Join-Path $root 'docs\images\floating-mouse.png') -Destination $images.FullName -Force
     [IO.File]::WriteAllText("$out\LOCAL-BUILD.txt", @"
 PhoneMic AI for Windows $productVersion. Source: https://github.com/litongle/PhoneMic-AI ($revision).
 Based on https://github.com/franj/PhoneMic.

@@ -48,6 +48,7 @@ window.attachComposer = function (client, statusEvent, closeEvent, legacyUI) {
         }
         legacyUI?.hideAccessoryPanel();
         drawer = true;
+        viewer.setDrawer(true);
         view.show(true);
         refresh();
         if (focus) document.getElementById('pm-text').focus();
@@ -136,6 +137,7 @@ window.attachComposer = function (client, statusEvent, closeEvent, legacyUI) {
             return false;
         }
         if (classic) viewer?.hide();
+        if (drawer) viewer?.setDrawer(false);
         drawer = classic = false;
         video?.close();
         oldUI.style.display = 'none';
@@ -148,6 +150,7 @@ window.attachComposer = function (client, statusEvent, closeEvent, legacyUI) {
     function legacy() {
         if (drawer) {
             drawer = false;
+            viewer?.setDrawer(false);
             window._adjustViewport?.();
             return;
         }

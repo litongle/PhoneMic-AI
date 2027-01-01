@@ -63,6 +63,46 @@ def test_external_refused_by_server_even_without_client_guard(page, simulated):
     assert not simulated.bid and not simulated.screen.calls
 
 
+def exercise_floating_mouse(page, source, *, touch=False):
+    """Use the live encrypted connection and a synthetic receiver, including in the APK."""
+    page.locator("#dv-control").click()
+    expect(page.locator("#dv-pad")).to_be_visible()
+    expect(page.locator("#dv-pointer")).to_be_visible()
+    canvas = page.locator("#dv-canvas")
+    box = canvas.bounding_box()
+    center_x = box["x"] + box["width"] / 2
+    center_y = box["y"] + box["height"] / 2
+
+    def wait_for(kind):
+        for _ in range(150):
+            events = [call for call in source.calls if call[0] != "capture"]
+            if events and events[-1][0] == kind:
+                return events
+            page.wait_for_timeout(10)
+        raise AssertionError((kind, events))
+
+    page.mouse.move(center_x - 22, center_y)
+    page.mouse.down()
+    page.mouse.move(center_x + 18, center_y)
+    page.mouse.up()
+    events = wait_for("move")
+    assert all(event[0] == "move" for event in events)
+    target = events[-1][1:3]
+    assert target[0] > 0.51
+    # The finger taps left of center, the actual click must be on the right.
+    click = page.touchscreen.tap if touch else page.mouse.click
+    click(center_x - 55, center_y)
+    events = wait_for("click")
+    assert events[-1][1:3] == pytest.approx(target)
+    if touch:
+        page.locator("#dv-right").tap()
+    else:
+        page.locator("#dv-right").click()
+    events = wait_for("right")
+    assert [event[0] for event in events if event[0] != "move"] == ["click", "right"]
+    assert events[-1][1:3] == pytest.approx(target)
+
+
 def test_pair_approve_frame_draft_and_stop(page, simulated, monkeypatch):
     monkeypatch.setattr(api, "check_lan", lambda *a: True)
     page.locator("#pm-text").fill("未提交的草稿")
@@ -81,7 +121,9 @@ def test_pair_approve_frame_draft_and_stop(page, simulated, monkeypatch):
         let c=document.querySelector('#dv-canvas');
         return c && c.width>2 && c.getContext('2d').getImageData(c.width>>1,c.height>>1,1,1).data[2]>135;
     }""")
+    exercise_floating_mouse(page, simulated.screen)
     page.locator("#dv-input").click()
+    expect(page.locator("#dv-pad")).to_be_hidden()
     expect(page.locator("#pm-text")).to_have_value("未提交的草稿")
     expect(page.locator("#pm-text")).to_be_visible()
     page.locator("#pm-text").fill("一边看一边写")

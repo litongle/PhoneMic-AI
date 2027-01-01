@@ -19,7 +19,7 @@ from conftest import get_test_port, shutdown_server, wait_for_server_ready
 from phonemic.server import api
 from phonemic.tunnel.e2ee import SecureChannel
 from test_composer_wire import Desktop
-from test_desktop_wire import FakeScreen
+from test_desktop_wire import FakeScreen, exercise_floating_mouse
 
 
 def import_status(page):
@@ -145,10 +145,13 @@ def check(browser, mode):
             else:
                 raise AssertionError("missing desktop frame")
             page.locator("#dv-full").click()
+            exercise_floating_mouse(page, source, touch=True)
             page.locator("#dv-input").click()
+            expect(page.locator("#dv-pad")).to_be_hidden()
             expect(page.locator("#pm-text")).to_have_value("图文草稿")
             expect(page.locator("#pm-text")).to_be_visible()
             page.locator("#pm-legacy").click()
+            expect(page.locator("#dv-pad")).to_be_visible()
             page.evaluate("phoneMicStopDesktop()")
             for _ in range(150):
                 if source.closed:
@@ -156,7 +159,7 @@ def check(browser, mode):
                 time.sleep(.01)
             assert source.closed
         assert not errors, errors
-        print(f"APK bundled UI: {mode} pairing, sharing, synthetic desktop, fullscreen and AI drawer passed")
+        print(f"APK bundled UI: {mode} pairing, sharing, synthetic desktop, floating mouse, fullscreen and AI drawer passed")
     finally:
         # Finish the WebSocket handshake before tearing down the browser's
         # network stack. A forced close can race Uvicorn shutdown on Windows.

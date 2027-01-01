@@ -1,4 +1,4 @@
-PhoneMic AI 2.1 - desktop streaming components
+PhoneMic AI 2.2 - desktop streaming components
 
 The Windows portable package includes the following optional video dependencies
 in addition to those listed in NOTICE.txt. License texts supplied with the
