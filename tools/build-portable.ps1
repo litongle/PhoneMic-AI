@@ -58,7 +58,11 @@ try {
     $revision = 'local'
     if (Get-Command git -ErrorAction SilentlyContinue) {
         $commit = git rev-parse --short HEAD 2>$null
-        if ($LASTEXITCODE -eq 0) { $revision = "$commit+local" }
+        if ($LASTEXITCODE -eq 0) {
+            $revision = $commit
+            $changes = git status --porcelain --untracked-files=normal 2>$null
+            if ($LASTEXITCODE -ne 0 -or $changes) { $revision += '+local' }
+        }
     }
     $metadata = @{version=$productVersion; commit=$revision; date=(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')}
     [IO.File]::WriteAllText("$stage\build_info.json", ($metadata | ConvertTo-Json), $utf8)
@@ -69,7 +73,7 @@ VSVersionInfo(
                       OS=0x40004, fileType=1, subtype=0, date=(0, 0)),
     kids=[StringFileInfo([StringTable('040904B0', [
         StringStruct('ProductName','PhoneMic AI'),
-        StringStruct('FileDescription','PhoneMic AI - local build'),
+        StringStruct('FileDescription','PhoneMic AI for Windows'),
         StringStruct('OriginalFilename','PhoneMic.exe'),
         StringStruct('FileVersion','$version.$code'),
         StringStruct('ProductVersion','$productVersion'),
@@ -168,7 +172,8 @@ else:
     }
     Copy-Item -LiteralPath (Join-Path $root 'AI-Guide.md') -Destination $out -Force
     [IO.File]::WriteAllText("$out\LOCAL-BUILD.txt", @"
-Local Windows build $productVersion based on https://github.com/franj/PhoneMic ($revision).
+PhoneMic AI for Windows $productVersion. Source: https://github.com/litongle/PhoneMic-AI ($revision).
+Based on https://github.com/franj/PhoneMic.
 Modified for AI drafting, attachments and guarded Windows input.
 The Windows adapter uses netifaces-plus (MIT). Its license is in _internal.
 Keep the executable and _internal directory together when copying the app.

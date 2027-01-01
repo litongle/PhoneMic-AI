@@ -4,6 +4,17 @@
 
 [使用指南](AI-Guide.md) · [Android 构建说明](android/README.md) · [工具箱说明](USER_GUIDE.md) · [反馈问题](https://github.com/litongle/PhoneMic-AI/issues)
 
+## 下载安装
+
+| 平台 | 下载 | 使用方法 |
+| --- | --- | --- |
+| Windows x64 | [电脑便携版 ZIP](https://github.com/litongle/PhoneMic-AI/releases/latest/download/PhoneMic-Windows-x64.zip) | 完整解压，保留 `_internal` 文件夹，双击 `PhoneMic.exe`。 |
+| Android 8.0 及以上 | [手机安装包 APK](https://github.com/litongle/PhoneMic-AI/releases/latest/download/PhoneMic-Android.apk) | 在手机上安装后打开，扫描电脑配对码。 |
+
+只想先试用时，下载 Windows 版即可。电脑端已内置手机网页与安卓安装包，手机浏览器配对后可从「工具箱」下载 APK。
+
+[查看最新版本和更新说明](https://github.com/litongle/PhoneMic-AI/releases/latest) · [下载 SHA-256 校验文件](https://github.com/litongle/PhoneMic-AI/releases/latest/download/SHA256SUMS.txt)
+
 ## 怎么用
 
 1. 在 Windows 上启动 PhoneMic，让手机和电脑连接同一个可信局域网。
